@@ -36,7 +36,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -58,6 +58,15 @@ jobs:
         with:
           path: site
       - id: deployment
+        uses: actions/deploy-pages@v4
+        # GitHub sometimes can't find the upload a moment after it was made
+        # ("No artifacts named github-pages"): wait, then deploy again.
+        continue-on-error: true
+      - name: Wait before deploying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
       - name: Ping IndexNow
         # Bing, Yandex, Seznam and Naver recrawl on this; a failure never fails the deploy.
