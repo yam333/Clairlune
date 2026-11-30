@@ -49,6 +49,23 @@ def git_lastmod(paths: list[Path]) -> str:
     return dt.date.today().isoformat()
 
 
+def git_modified(paths: list[Path]) -> str:
+    """The last commit's date and time with its time zone (ISO 8601), as
+    structured data wants it."""
+    rels = [str(p.relative_to(ROOT)).replace("\\", "/") for p in paths]
+    try:
+        out = subprocess.check_output(
+            ["git", "log", "-1", "--format=%cI", "--", *rels],
+            cwd=ROOT,
+            text=True,
+        ).strip()
+        if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$", out):
+            return out
+    except Exception:
+        pass
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+
+
 def slugify(text: str) -> str:
     clean = re.sub(r"`([^`]*)`", r"\1", text)
     clean = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", clean)
@@ -651,7 +668,7 @@ def main() -> None:
             body_html=body_html,
             toc=toc,
             source_rel=p["source_rel"],
-            modified=git_lastmod([p["src"]]),
+            modified=git_modified([p["src"]]),
             extra_script=extra,
         )
         dest = SITE / p["slug"] / "index.html"
