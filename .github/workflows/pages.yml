@@ -39,7 +39,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The sitemap's <lastmod> dates come from each source's last commit.
           fetch-depth: 0
@@ -53,12 +53,12 @@ jobs:
         run: python3 scripts/build_engine.py
       - name: Build docs pages and sitemap
         run: python3 scripts/build_site.py
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         # GitHub sometimes can't find the upload a moment after it was made
         # ("No artifacts named github-pages"): wait, then deploy again.
         continue-on-error: true
@@ -67,7 +67,7 @@ jobs:
         run: sleep 45
       - id: deployment-retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Ping IndexNow
         # Bing, Yandex, Seznam and Naver recrawl on this; a failure never fails the deploy.
         continue-on-error: true
