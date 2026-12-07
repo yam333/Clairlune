@@ -101,4 +101,4 @@ Clairlune is free. If it made your desk a little nicer, you can [buy me a kiwi](
 
 Code is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
 
-Bundled fonts are under the SIL Open Font License 1.1, and original prop and UI assets are CC BY 4.0. See [NOTICE](NOTICE) for full attribution. When Clawd is enabled, rendered wallpapers include fan art of Anthropic's character (not covered by the code license). Turn off `Show Clawd` in Settings > Content or pass `--no-buddy` to render scenes containing only this project's work.
+Bundled fonts are under the SIL Open Font License 1.1, and original prop and UI assets are CC BY 4.0. See [NOTICE](NOTICE) for full attribution. When Clawd is enabled, rendered wallpapers include fan art of Anthropic's character (not covered by the code license). Turn off `Show Clawd` in Settings -> Content or pass `--no-buddy` to render scenes containing only this project's work.
