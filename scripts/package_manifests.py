@@ -72,10 +72,9 @@ def write(path: Path, text: str) -> None:
 def homebrew(v: str, base: str, h: dict[str, str], n: dict[str, str]) -> str:
     # The DMG names differ only in the architecture.
     dmg = n["dmg_arm"].replace(v, "#{version}").replace("aarch64", "#{arch}")
-    # The homepage is the site, so Homebrew wants the download host vouched for.
+    # No `verified:` on the url: Homebrew 7 checks the download host itself
+    # and warns on every brew command about a cask that still sets it.
     url = f'"{base.replace(v, "#{version}")}/{dmg}"'
-    if base.startswith(f"{REPO}/"):
-        url += ',\n      verified: "github.com/yam333/Clairlune/"'
     return f'''cask "clairlune" do
   arch arm: "aarch64", intel: "x64"
 
