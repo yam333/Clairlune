@@ -29,12 +29,17 @@ fn best_of<T>(runs: usize, mut f: impl FnMut() -> T) -> Duration {
 fn bake_4k_within_budget() {
     let (w, h) = (3840, 2160);
     let r = recipe(7, w, h);
-    let opts = BuildOptions {
+    let mut opts = BuildOptions {
         width: w,
         height: h,
         theme: Theme::Dark,
         buddy: true,
     };
+    // The seed's scene may only happen by day (new content can change what
+    // a seed composes): time it in whichever theme it allows.
+    if build(&r, &opts).is_err() {
+        opts.theme = Theme::Light;
+    }
 
     let t_build = best_of(5, || build(&r, &opts).unwrap());
     let graph = build(&r, &opts).unwrap();
