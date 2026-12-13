@@ -109,9 +109,14 @@ proptest = "1.12.0"
 [profile.dev]
 # Pixel loops are painfully slow at opt-level 0; tests render many images.
 opt-level = 1
+# Line numbers for panics and backtraces, without full debug info: each test
+# binary and its .pdb were hundreds of MB, and target/ grew past 250 GB.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 2
+# Dependencies need no debug info at all.
+debug = false
 
 # The GUI stack is the bulk of compile time and no test exercises it: build it
 # unoptimised in dev and test builds (release is unaffected).
