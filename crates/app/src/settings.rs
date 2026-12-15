@@ -410,8 +410,13 @@ impl Settings {
         self.monitor(id).is_some_and(|m| m.still)
     }
 
-    /// The monitors that show the still frame while Live plays.
+    /// The monitors that show the still frame while Live plays. None when
+    /// spread across: that scene is one picture, so all of it plays (the
+    /// choices made for one scene each are kept for going back).
     pub fn still_monitors(&self) -> Vec<String> {
+        if self.display.span {
+            return Vec::new();
+        }
         self.display
             .monitors
             .iter()
@@ -499,6 +504,12 @@ mod tests {
             s.content_context_for("DISPLAY1").enabled_activities,
             vec!["stroll".to_string()]
         );
+        assert_eq!(s.still_monitors(), vec!["DISPLAY1".to_string()]);
+        // Spread across, every monitor plays; one each again, the choice is
+        // still there.
+        s.display.span = true;
+        assert!(s.still_monitors().is_empty());
+        s.display.span = false;
         assert_eq!(s.still_monitors(), vec!["DISPLAY1".to_string()]);
         // Saved and read back.
         let path = temp("monitors");

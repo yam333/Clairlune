@@ -8,6 +8,11 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Fixed
+
+- Spread across: a monitor set to Still frame under One each no longer stays
+  frozen after Clairlune starts. The whole picture plays on every monitor.
+
 ## [0.37.2] - 2026-12-13
 
 ### Fixed
