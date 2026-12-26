@@ -61,8 +61,9 @@ impl UpdateState {
     }
 
     /// Whether a check `every_days` apart is due at `now` (0 counts as 1).
+    /// One noted in the future (the clock was wrong then) doesn't count.
     pub fn due(&self, now: u64, every_days: u32) -> bool {
-        now.saturating_sub(self.checked) >= u64::from(every_days.max(1)) * DAY_SECS
+        self.checked > now || now - self.checked >= u64::from(every_days.max(1)) * DAY_SECS
     }
 }
 
@@ -278,6 +279,7 @@ mod tests {
         assert!(s.due(100_000 + 7 * DAY_SECS, 7));
         assert!(!s.due(100_000 + 29 * DAY_SECS, 30));
         assert!(s.due(100_000 + 30 * DAY_SECS, 30));
+        assert!(s.due(99_000, 1), "checked while the clock was ahead");
         s.latest = Some("0.0.1".into());
         assert_eq!(s.newer(), None);
         s.latest = Some("999.0.0".into());

@@ -222,7 +222,7 @@ impl Default for ThemeSettings {
 pub fn parse_clock(text: &str) -> Option<u32> {
     let (h, m) = text.trim().split_once(':')?;
     let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
-    (h < 24 && m < 60).then_some(h * 60 + m)
+    (h < 24 && m < 60).then(|| h * 60 + m)
 }
 
 /// Content filters. Empty lists mean "everything".
@@ -316,13 +316,19 @@ impl Default for Export {
     }
 }
 
+/// The file as text (some editors and shells save UTF-16) and as settings.
+fn parse_file(bytes: &[u8]) -> Result<Settings, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "the file isn't UTF-8 text".to_string())?;
+    toml::from_str(text).map_err(|e| e.message().to_string())
+}
+
 impl Settings {
     /// Loads settings, falling back to defaults when the file is missing.
     /// A file that doesn't parse is kept aside as `settings.toml.bad` so the
     /// user's edits aren't lost, and defaults are used.
     pub fn load(path: &Path) -> Settings {
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
             Err(e) => {
                 if e.kind() != std::io::ErrorKind::NotFound {
                     tracing::warn!(target: "clairlune", path = %path.display(), error = %e, "settings unreadable; using defaults");
@@ -330,7 +336,7 @@ impl Settings {
                 return Settings::default();
             }
         };
-        match toml::from_str(&text) {
+        match parse_file(&bytes) {
             Ok(s) => s,
             Err(e) => {
                 let aside = path.with_extension("toml.bad");
@@ -346,14 +352,13 @@ impl Settings {
     /// keeps what it has. A copy goes to `settings.toml.bad` so the edits
     /// survive the app saving over them.
     pub fn reload(path: &Path) -> Result<Settings, String> {
-        let text = match std::fs::read_to_string(path) {
-            Ok(t) => t,
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Settings::default()),
             Err(e) => return Err(e.to_string()),
         };
-        toml::from_str(&text).map_err(|e| {
-            let _ = std::fs::write(path.with_extension("toml.bad"), &text);
-            e.message().to_string()
+        parse_file(&bytes).inspect_err(|_| {
+            let _ = std::fs::write(path.with_extension("toml.bad"), &bytes);
         })
     }
 
@@ -627,5 +632,27 @@ show_tray_icon = false
         assert_eq!(Settings::load(&p), Settings::default());
         assert!(p.with_extension("toml.bad").exists());
         std::fs::remove_dir_all(p.parent().unwrap()).unwrap();
+    }
+
+    /// Windows PowerShell writes UTF-16 when told to put text in a file.
+    #[test]
+    fn a_file_in_another_encoding_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("clairlune-utf16-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("settings.toml");
+        let utf16: Vec<u8> = "\u{feff}[schedule]\nchange_every_minutes = 15\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        std::fs::write(&p, &utf16).unwrap();
+        assert!(Settings::reload(&p).unwrap_err().contains("UTF-8"));
+        assert_eq!(std::fs::read(p.with_extension("toml.bad")).unwrap(), utf16);
+        std::fs::remove_file(p.with_extension("toml.bad")).unwrap();
+        assert_eq!(Settings::load(&p), Settings::default());
+        assert_eq!(std::fs::read(p.with_extension("toml.bad")).unwrap(), utf16);
+        // A byte order mark in front of UTF-8 (Notepad) is fine.
+        std::fs::write(&p, "\u{feff}[schedule]\nchange_every_minutes = 15\n").unwrap();
+        assert_eq!(Settings::load(&p).schedule.change_every_minutes, 15);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

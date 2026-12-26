@@ -367,10 +367,16 @@ pub(crate) fn day_bar(
             [pos2(x, bar.top() - 2.0), pos2(x, bar.bottom() + 2.0)],
             Stroke::new(2.0, c(t.text)),
         );
+        // On the line's other side late in the day, where it would be cut off.
+        let left = if x + 52.0 > bar.right() {
+            x - 48.0
+        } else {
+            x + 4.0
+        };
         pill(
             &painter,
             look.theme,
-            pos2(x + 4.0, bar.top() + 3.0),
+            pos2(left, bar.top() + 3.0),
             &format_time(m),
         );
     } else if let Some(h) = resp.hover_pos()

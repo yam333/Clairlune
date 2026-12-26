@@ -99,6 +99,19 @@ pub fn default_name(archetype: &str, seed: u64) -> String {
     format!("{name} #{:04x}", seed & 0xFFFF)
 }
 
+impl Item {
+    /// Makes an `item.json` edited or copied by hand fit to show: it goes by
+    /// its folder (a copied folder still has the first one's id, and deleting
+    /// the copy would delete the original), and has a name to read.
+    pub fn tidy(&mut self, id: &str) {
+        self.id = id.to_string();
+        if self.name.trim().is_empty() {
+            self.name = default_name(&self.archetype, self.seed);
+        }
+        self.tags.retain(|t| !t.trim().is_empty());
+    }
+}
+
 impl Library {
     pub fn open(dir: impl Into<PathBuf>) -> io::Result<Self> {
         let dir = dir.into();
@@ -120,8 +133,10 @@ impl Library {
         let mut items: Vec<Item> = fs::read_dir(&self.dir)
             .map(|it| {
                 it.flatten()
-                    .filter_map(|e| fs::read_to_string(e.path().join("item.json")).ok())
-                    .filter_map(|t| serde_json::from_str(&t).ok())
+                    .filter_map(|e| e.file_name().into_string().ok())
+                    // (One still being saved, or left by a crash.)
+                    .filter(|id| !id.ends_with(".part"))
+                    .filter_map(|id| self.get(&id))
                     .collect()
             })
             .unwrap_or_default();
@@ -130,8 +145,13 @@ impl Library {
     }
 
     pub fn get(&self, id: &str) -> Option<Item> {
-        let t = fs::read_to_string(self.item_dir(id).join("item.json")).ok()?;
-        serde_json::from_str(&t).ok()
+        if !crate::archive::is_folder_name(id) {
+            return None;
+        }
+        let t = fs::read(self.item_dir(id).join("item.json")).ok()?;
+        let mut item: Item = serde_json::from_slice(&t).ok()?;
+        item.tidy(id);
+        Some(item)
     }
 
     /// Saves an archive entry into the library (a copy; the entry keeps its
@@ -163,7 +183,7 @@ impl Library {
         let (name, display, theme, buddy) = if let Some(meta) = &photo_meta {
             let n = if !meta.name.trim().is_empty() {
                 meta.name.trim().to_string()
-            } else if let Some(lbl) = entry.label.as_deref().filter(|s| !s.is_empty()) {
+            } else if let Some(lbl) = entry.label.as_deref().filter(|s| !s.trim().is_empty()) {
                 lbl.to_string()
             } else {
                 default_name(&entry.archetype, entry.seed)
@@ -183,7 +203,7 @@ impl Library {
             let n = entry
                 .label
                 .clone()
-                .filter(|s| !s.is_empty())
+                .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| default_name(&entry.archetype, entry.seed));
             (
                 n,
@@ -210,6 +230,13 @@ impl Library {
             generator_version,
         };
         fs::write(tmp.join("item.json"), serde_json::to_string_pretty(&item)?)?;
+        if dir.exists() {
+            // Its item.json can't be read (or `get` had found it): kept, but
+            // not in the way.
+            let aside = self.dir.join(format!("{}.bad", item.id));
+            let _ = fs::remove_dir_all(&aside);
+            fs::rename(&dir, aside)?;
+        }
         fs::rename(&tmp, &dir)?;
         Ok(item)
     }
@@ -227,6 +254,9 @@ impl Library {
 
     /// Deletes an item (user action; callers check timeline use first).
     pub fn delete(&self, id: &str) -> io::Result<()> {
+        if !crate::archive::is_folder_name(id) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "no such item"));
+        }
         fs::remove_dir_all(self.item_dir(id))
     }
 
@@ -297,6 +327,45 @@ mod tests {
         let scene = lib.item_dir(&item.id).join("scene").join("0");
         assert!(clairlune_render::ScenePackage::load(&scene).is_ok());
         assert_eq!(lib.recipes(&item.id).unwrap().base_seed, 11);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_folder_copied_by_hand_is_an_item_of_its_own() {
+        let d = temp("copied");
+        let (archive, entry) = archived(&d);
+        let lib = Library::open(d.join("library")).unwrap();
+        let item = lib
+            .save_entry(&archive.dir().join(&entry.name), &entry, 200)
+            .unwrap();
+        copy_tree(&lib.item_dir(&item.id), &lib.item_dir("My copy")).unwrap();
+        // One a crash left half saved isn't one.
+        copy_tree(&lib.item_dir(&item.id), &lib.item_dir("lib_1.part")).unwrap();
+        let ids: Vec<String> = lib.items().into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["My copy".to_string(), item.id.clone()]);
+        lib.delete("My copy").unwrap();
+        assert_eq!(lib.items(), std::slice::from_ref(&item));
+        assert!(lib.delete("").is_err() && lib.delete("..").is_err());
+        assert!(lib.item_dir(&item.id).exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_damaged_item_can_be_saved_again_and_blank_names_are_filled_in() {
+        let d = temp("blank");
+        let (archive, entry) = archived(&d);
+        let from = archive.dir().join(&entry.name);
+        let lib = Library::open(d.join("library")).unwrap();
+        let mut item = lib.save_entry(&from, &entry, 200).unwrap();
+        let name = std::mem::replace(&mut item.name, "  ".into());
+        item.tags = vec!["".into(), "evening".into(), " ".into()];
+        lib.update(&item).unwrap();
+        let read = lib.get(&item.id).unwrap();
+        assert_eq!((read.name, read.tags), (name, vec!["evening".to_string()]));
+        fs::write(lib.item_dir(&item.id).join("item.json"), "{").unwrap();
+        assert!(lib.items().is_empty());
+        assert_eq!(lib.save_entry(&from, &entry, 300).unwrap().id, item.id);
+        assert_eq!(lib.items().len(), 1);
         let _ = fs::remove_dir_all(&d);
     }
 

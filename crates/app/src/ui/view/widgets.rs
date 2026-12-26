@@ -607,6 +607,80 @@ pub(crate) fn toggle(ui: &mut Ui, theme: Theme, on: &mut bool, label: &str) -> e
     resp
 }
 
+/// How many tiles `wide` fit side by side here, beside the scroll bar.
+pub(crate) fn tile_columns(ui: &Ui, wide: f32) -> usize {
+    let room = ui.available_width() - ui.spacing().scroll.allocated_width();
+    ((room + space::S5) / (wide + space::S5)).floor().max(1.0) as usize
+}
+
+/// Tiles in whole columns. (A wrapped row would start one in whatever is
+/// left at the end of a line, and it would hang off the window.)
+pub(crate) fn tile_rows<T>(
+    ui: &mut Ui,
+    items: &[T],
+    columns: usize,
+    mut tile: impl FnMut(&mut Ui, &T),
+) {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = vec2(space::S5, space::S5);
+        for row in items.chunks(columns) {
+            ui.horizontal_top(|ui| row.iter().for_each(|item| tile(ui, item)));
+        }
+    });
+}
+
+/// What the keyboard is busy with as a frame starts. A text box that Enter
+/// ends, or a button it presses, has let go of the key's meaning by the time
+/// the rest of the window looks: asked then, the same Enter would also use
+/// the chosen wallpaper.
+#[derive(Clone, Copy)]
+pub(crate) struct KeysTaken {
+    pub typing: bool,
+    pub focused: bool,
+}
+
+impl KeysTaken {
+    pub fn now(ctx: &egui::Context) -> KeysTaken {
+        KeysTaken {
+            typing: ctx.text_edit_focused(),
+            focused: ctx.memory(|m| m.focused()).is_some(),
+        }
+    }
+}
+
+/// [`segmented`], or a drop-down list where the options don't fit beside
+/// each other (four monitors, each with its size).
+pub(crate) fn segmented_or_list<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    theme: Theme,
+    value: &mut T,
+    options: &[(T, &str, bool)],
+    id: &str,
+) {
+    let wide: f32 = options
+        .iter()
+        .map(|(_, label, _)| {
+            let text = (*label).to_string();
+            let g = ui
+                .painter()
+                .layout_no_wrap(text, style::body(), Color32::WHITE);
+            g.size().x + 2.0 * space::S3
+        })
+        .sum();
+    if wide + 6.0 <= ui.available_width() {
+        segmented(ui, theme, value, options);
+        return;
+    }
+    let shown = options.iter().find(|(v, _, _)| v == value);
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(shown.map_or("", |(_, label, _)| label))
+        .show_ui(ui, |ui| {
+            for (v, label, _) in options.iter().filter(|(_, _, on)| *on) {
+                ui.selectable_value(value, *v, *label);
+            }
+        });
+}
+
 pub(crate) fn segmented<T: PartialEq + Copy>(
     ui: &mut Ui,
     theme: Theme,

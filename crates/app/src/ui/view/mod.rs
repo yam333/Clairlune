@@ -593,6 +593,9 @@ fn summary(section: Section, s: &Settings, status: &Status) -> String {
             "following the timeline".into()
         }
         Section::Rotation if s.schedule.paused => "paused".into(),
+        Section::Rotation if s.schedule.change_every_minutes == 0 => {
+            "a new scene only on demand".into()
+        }
         Section::Rotation => {
             let every = INTERVALS
                 .iter()

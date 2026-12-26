@@ -108,17 +108,20 @@ impl Archive {
     }
 
     fn load_index(&self) -> Index {
-        match fs::read_to_string(self.index_path()) {
-            Ok(t) => match serde_json::from_str(&t) {
-                Ok(index) => index,
+        match fs::read(self.index_path()) {
+            Ok(t) => match serde_json::from_slice::<Index>(&t) {
+                Ok(mut index) => {
+                    index.entries.retain(|e| is_folder_name(&e.name));
+                    index
+                }
                 Err(e) => {
                     tracing::warn!(target: "clairlune", error = %e, "archive index damaged; rebuilding it from the folders");
                     let _ = fs::write(self.dir.join("index.json.bad"), &t);
                     self.rebuild()
                 }
             },
-            Err(e) if e.kind() == io::ErrorKind::NotFound => self.rebuild(),
-            Err(_) => Index::default(),
+            // (An empty index instead would be saved over the real one.)
+            Err(_) => self.rebuild(),
         }
     }
 
@@ -143,7 +146,7 @@ impl Archive {
                 let primary = recipes.monitors.first();
                 let label = crate::apply::read_photo_meta(&dir)
                     .map(|m| m.name)
-                    .filter(|s| !s.is_empty());
+                    .filter(|s| !s.trim().is_empty());
                 Some(Entry {
                     created,
                     seed: recipes.base_seed,
@@ -258,7 +261,7 @@ impl Archive {
                 .map(|m| m.recipe.archetype.clone())
                 .unwrap_or_default(),
             activity: primary.and_then(|m| m.recipe.activity.clone()),
-            label: label.filter(|s| !s.is_empty()),
+            label: label.filter(|s| !s.trim().is_empty()),
             pinned: false,
             bytes: dir_size(&dir),
         };
@@ -332,14 +335,13 @@ impl Archive {
             .entries
             .iter()
             .filter(|e| !e.pinned && !doomed.contains(&e.name))
-            .map(|e| e.bytes)
-            .sum();
+            .fold(0, |sum, e| sum.saturating_add(e.bytes));
         for e in &index.entries {
             if total <= max_bytes {
                 break;
             }
             if sweepable(e) && !doomed.contains(&e.name) {
-                total -= e.bytes;
+                total = total.saturating_sub(e.bytes);
                 doomed.push(e.name.clone());
             }
         }
@@ -364,6 +366,16 @@ impl Archive {
         }
         report
     }
+}
+
+/// Whether a name read from a file is one folder's name and nothing else:
+/// "" or ".." would have Delete take the folder above.
+pub fn is_folder_name(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(std::path::Component::Normal(n)), None) if n == name
+    )
 }
 
 /// Bytes under `dir`, subfolders included.
@@ -501,6 +513,42 @@ mod tests {
         }
         assert_eq!(a.entries().len(), 8);
         std::fs::remove_dir_all(a.dir()).unwrap();
+    }
+
+    #[test]
+    fn an_index_that_isnt_text_is_rebuilt_too() {
+        let a = temp("notext");
+        let e = a.add(&entry(1, DAY, 10)).unwrap();
+        fs::write(a.index_path(), b"\xff\xfe{\0").unwrap();
+        assert_eq!(a.entries().len(), 1);
+        // The next wallpaper is added to the old ones, not in their place.
+        a.add(&entry(2, 2 * DAY, 10)).unwrap();
+        assert_eq!(a.entries().len(), 2);
+        assert!(a.get(&e.name).is_some());
+        fs::remove_dir_all(a.dir()).unwrap();
+    }
+
+    #[test]
+    fn an_index_cant_have_other_folders_deleted() {
+        let a = temp("names");
+        let e = a.add(&entry(1, DAY, 10)).unwrap();
+        let other = a.dir().with_extension("other");
+        fs::create_dir_all(&other).unwrap();
+        let text = fs::read_to_string(a.index_path()).unwrap();
+        for name in [
+            "".to_string(),
+            "..".into(),
+            ".".into(),
+            format!("../{}", other.file_name().unwrap().to_str().unwrap()),
+            other.to_str().unwrap().replace('\\', "/"),
+        ] {
+            fs::write(a.index_path(), text.replace(&e.name, &name)).unwrap();
+            assert_eq!(a.entries(), []);
+            a.sweep(1000 * DAY, 1, 0);
+            assert!(other.exists() && a.dir().join(&e.name).exists(), "{name:?}");
+        }
+        fs::remove_dir_all(a.dir()).unwrap();
+        fs::remove_dir_all(other).unwrap();
     }
 
     #[test]

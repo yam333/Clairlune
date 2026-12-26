@@ -8,6 +8,8 @@ pub mod ascii_view;
 pub mod glass;
 pub mod library_view;
 pub mod style;
+#[cfg(test)]
+mod swarm;
 pub mod timeline_view;
 pub mod view;
 
@@ -128,6 +130,60 @@ fn display_gpu() -> Option<(u32, u32)> {
     }
 }
 
+/// The smallest inner size at which every page of a window still fits without
+/// anything cut off (the sidebar, a row's label and its controls).
+fn least_size(kind: Kind) -> (f64, f64) {
+    match kind {
+        Kind::Settings => (f64::from(view::SETTINGS_MIN_WIDTH), 640.0),
+        Kind::Library | Kind::Archive => (820.0, 540.0),
+        Kind::Timeline => (980.0, 560.0),
+        Kind::Ascii => (940.0, 580.0),
+    }
+}
+
+/// A window's egui context, as every window has it.
+fn context(theme: Theme) -> egui::Context {
+    let ctx = egui::Context::default();
+    ctx.set_fonts(style::fonts());
+    style::apply(&ctx, theme);
+    // `zoom_keys` does it, knowing how much room there is.
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
+    ctx
+}
+
+/// How far a window this big can be zoomed in: past that, controls would be
+/// off its edge, so one made smaller is zoomed out to it. `size` is the
+/// window's, in points before any zoom.
+fn zoom_room(ctx: &egui::Context, kind: Kind, size: egui::Vec2) -> f32 {
+    let (w, h) = least_size(kind);
+    let room = (size.x / w as f32).min(size.y / h as f32).max(1.0);
+    if ctx.zoom_factor() > room {
+        ctx.set_zoom_factor(room);
+    }
+    room
+}
+
+/// Cmd/Ctrl with +, - and 0 make everything bigger, smaller, and as it was.
+fn zoom_keys(ctx: &egui::Context, room: f32) {
+    use egui::gui_zoom::kb_shortcuts::{ZOOM_IN, ZOOM_IN_SECONDARY, ZOOM_OUT, ZOOM_RESET};
+    let now = ctx.zoom_factor();
+    let to = ctx.input_mut(|i| {
+        if i.consume_shortcut(&ZOOM_RESET) {
+            1.0
+        } else if i.consume_shortcut(&ZOOM_IN) || i.consume_shortcut(&ZOOM_IN_SECONDARY) {
+            ((now + 0.1) * 10.0).round() / 10.0
+        } else if i.consume_shortcut(&ZOOM_OUT) {
+            ((now - 0.1) * 10.0).round() / 10.0
+        } else {
+            now
+        }
+    });
+    let to = to.clamp(0.5, room);
+    if to != now {
+        ctx.set_zoom_factor(to);
+    }
+}
+
 /// What a window event means for the app.
 pub enum Outcome {
     Nothing,
@@ -142,29 +198,17 @@ impl UiWindow {
         section: view::Section,
         saved: Option<WindowBounds>,
     ) -> Result<UiWindow, String> {
-        // The smallest sizes at which every page still fits without
-        // anything cut off (the sidebar, a row's label and its controls).
-        let (title, default_w, default_h, min): (String, f64, f64, (f64, f64)) = match kind {
+        let min = least_size(kind);
+        let (title, default_w, default_h): (String, f64, f64) = match kind {
             Kind::Settings => (
                 format!("{APP_NAME} Settings: {}", section.name()),
-                1000.0_f64.max(f64::from(view::SETTINGS_MIN_WIDTH)),
+                min.0.max(1000.0),
                 720.0,
-                (f64::from(view::SETTINGS_MIN_WIDTH), 640.0),
             ),
-            Kind::Library => (format!("{APP_NAME} Library"), 980.0, 660.0, (820.0, 540.0)),
-            Kind::Archive => (format!("{APP_NAME} Archive"), 980.0, 660.0, (820.0, 540.0)),
-            Kind::Timeline => (
-                format!("{APP_NAME} Timeline"),
-                1280.0,
-                720.0,
-                (980.0, 560.0),
-            ),
-            Kind::Ascii => (
-                format!("{APP_NAME} Image to ASCII"),
-                1220.0,
-                760.0,
-                (940.0, 580.0),
-            ),
+            Kind::Library => (format!("{APP_NAME} Library"), 980.0, 660.0),
+            Kind::Archive => (format!("{APP_NAME} Archive"), 980.0, 660.0),
+            Kind::Timeline => (format!("{APP_NAME} Timeline"), 1280.0, 720.0),
+            Kind::Ascii => (format!("{APP_NAME} Image to ASCII"), 1220.0, 760.0),
         };
         let (want_w, want_h) = saved.map_or((default_w, default_h), |b| {
             (b.size.0.max(min.0), b.size.1.max(min.1))
@@ -213,9 +257,7 @@ impl UiWindow {
             attrs = glass_frame(attrs);
         }
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| e.to_string())?);
-        let ctx = egui::Context::default();
-        ctx.set_fonts(style::fonts());
-        style::apply(&ctx, theme);
+        let ctx = context(theme);
         let mut config = egui_wgpu::WgpuConfiguration::default();
         if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
             // Only the system's own graphics API: probing every API on every
@@ -500,6 +542,11 @@ impl UiWindow {
     fn paint(&mut self, model: &mut Model, actions: &mut Vec<UiAction>) -> bool {
         let input = self.state.take_egui_input(&self.window);
         let ctx = self.state.egui_ctx().clone();
+        let size = self
+            .window
+            .inner_size()
+            .to_logical::<f32>(self.window.scale_factor());
+        let room = zoom_room(&ctx, self.kind, egui::vec2(size.width, size.height));
         let shown = self.view.section;
         let theme = self.theme;
         let kind = self.kind;
@@ -508,26 +555,31 @@ impl UiWindow {
         let timeline = &mut self.timeline;
         let archive = &mut self.archive;
         let ascii = &mut self.ascii;
-        let mut full = ctx.run_ui(input, |ui| match kind {
-            Kind::Settings => view::show(ui, theme, view, model.settings, model.status, actions),
-            Kind::Library => library_view::show(ui, theme, library, model, actions),
-            Kind::Timeline => timeline_view::show(ui, theme, timeline, model, actions),
-            Kind::Archive => archive_view::show(
-                ui,
-                theme,
-                archive,
-                &archive_view::ArchiveModel {
-                    entries: model.archive,
-                    dir: model.archive_dir,
-                    current: model.current_entry,
-                    keep_days: model.settings.archive.keep_days,
-                    max_mb: model.settings.archive.max_mb,
-                    buddy: model.settings.buddy.show,
-                    status: model.status,
-                },
-                actions,
-            ),
-            Kind::Ascii => ascii_view::show(ui, theme, ascii, model, actions),
+        let mut full = ctx.run_ui(input, |ui| {
+            zoom_keys(ui.ctx(), room);
+            match kind {
+                Kind::Settings => {
+                    view::show(ui, theme, view, model.settings, model.status, actions);
+                }
+                Kind::Library => library_view::show(ui, theme, library, model, actions),
+                Kind::Timeline => timeline_view::show(ui, theme, timeline, model, actions),
+                Kind::Archive => archive_view::show(
+                    ui,
+                    theme,
+                    archive,
+                    &archive_view::ArchiveModel {
+                        entries: model.archive,
+                        dir: model.archive_dir,
+                        current: model.current_entry,
+                        keep_days: model.settings.archive.keep_days,
+                        max_mb: model.settings.archive.max_mb,
+                        buddy: model.settings.buddy.show,
+                        status: model.status,
+                    },
+                    actions,
+                ),
+                Kind::Ascii => ascii_view::show(ui, theme, ascii, model, actions),
+            }
         });
         // What the window's own frame asked for (Windows), or Cmd/Ctrl+W.
         let mut close = !ctx.text_edit_focused()

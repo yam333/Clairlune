@@ -463,7 +463,7 @@ fn header(
             .corner_radius(radius::PANEL)
             .inner_margin(egui::Margin::same(space::S3 as i8))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Keep which day?").font(style::body_strong()));
                     ui.add_space(space::S2);
                     for d in 0..7 {

@@ -4,7 +4,8 @@
 
 use super::style::{self, c, colors};
 use super::view::{
-    Status, UiAction, empty_page, hairline, primary_button, quiet_button, segmented, status_note,
+    KeysTaken, Status, UiAction, empty_page, hairline, primary_button, quiet_button, segmented,
+    status_note, tile_columns, tile_rows,
 };
 use crate::library::{BuddyChoice, DisplayChoice, Item, ThemeChoice};
 use crate::tokens::{radius, size, space};
@@ -107,6 +108,7 @@ pub fn show(
     let (items, library_dir, uses, status) =
         (model.library, model.library_dir, model.uses, model.status);
     let t = colors(theme);
+    let keys = KeysTaken::now(ui.ctx());
     // Forget a selection whose item is gone.
     if let Some(sel) = &st.selected
         && !items.iter().any(|i| &i.id == sel)
@@ -190,7 +192,10 @@ pub fn show(
                     ui.spacing_mut().item_spacing = vec2(space::S2, space::S2);
                     for tag in &tags {
                         let active = st.tag_filter.as_deref() == Some(tag.as_str());
-                        if ui.add(egui::Button::selectable(active, tag)).clicked() {
+                        if ui
+                            .add(egui::Button::selectable(active, tag).truncate())
+                            .clicked()
+                        {
                             st.tag_filter = if active { None } else { Some(tag.clone()) };
                         }
                     }
@@ -218,11 +223,9 @@ pub fn show(
                 );
                 return;
             }
-            let grid_cols = ((ui.available_width() + space::S5) / (THUMB_W + space::S5))
-                .floor()
-                .max(1.0) as usize;
+            let grid_cols = tile_columns(ui, THUMB_W);
             let mut scroll_to_sel = false;
-            if !ui.ctx().text_edit_focused() {
+            if !keys.typing {
                 let step = ui.input(|i| {
                     if i.key_pressed(egui::Key::ArrowRight) {
                         Some(1isize)
@@ -250,7 +253,8 @@ pub fn show(
                     };
                     st.select(filtered[next_idx]);
                     scroll_to_sel = true;
-                } else if !st.confirm_delete
+                } else if !keys.focused
+                    && !st.confirm_delete
                     && !status.busy
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     && let Some(sel) = &st.selected
@@ -260,20 +264,17 @@ pub fn show(
                 }
             }
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = vec2(space::S5, space::S5);
-                    for item in filtered {
-                        tile(
-                            ui,
-                            theme,
-                            st,
-                            library_dir,
-                            item,
-                            status.busy,
-                            scroll_to_sel,
-                            actions,
-                        );
-                    }
+                tile_rows(ui, &filtered, grid_cols, |ui, item| {
+                    tile(
+                        ui,
+                        theme,
+                        st,
+                        library_dir,
+                        item,
+                        status.busy,
+                        scroll_to_sel,
+                        actions,
+                    );
                 });
             });
         });
@@ -336,7 +337,9 @@ fn tile(
                 egui::StrokeKind::Outside,
             );
         }
-        if resp.double_clicked() && !busy {
+        // Enter on the one already chosen uses it, as a double-click does.
+        let again = resp.clicked() && selected && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if (resp.double_clicked() || again) && !busy {
             st.select(item);
             actions.push(UiAction::ApplyLibrary(item.id.clone()));
         } else if resp.clicked() {

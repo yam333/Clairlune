@@ -690,6 +690,17 @@ fn main() {
     drop(metronome_proxy);
     let lighter = settings.live.lighter_on_retina;
     let span_key = span::settings_key(&settings.display);
+    // (A damaged file is kept aside as `timeline.toml.bad`.)
+    let (timeline, timeline_error) = match timeline::Timeline::load(&timeline_path) {
+        Ok(t) => (t, None),
+        Err(e) => {
+            tracing::warn!(target: "clairlune", error = %e, "timeline.toml did not load; starting without a timeline");
+            (
+                timeline::Timeline::default(),
+                Some(format!("The timeline file has an error: {e}")),
+            )
+        }
+    };
     let mut app = App {
         live,
         #[cfg(windows)]
@@ -738,7 +749,7 @@ fn main() {
         current_buddy: None,
         current_live: None,
         tray: None,
-        timeline: timeline::Timeline::load(&timeline_path).unwrap_or_default(),
+        timeline,
         timeline_stamp: file_stamp(&timeline_path),
         timeline_path,
         timeline_since: None,
@@ -758,7 +769,10 @@ fn main() {
         library_items: Vec::new(),
         library_uses: std::collections::BTreeMap::new(),
         last_section: ui::view::Section::Rotation,
-        status: ui::view::Status::default(),
+        status: ui::view::Status {
+            note: timeline_error,
+            ..Default::default()
+        },
         ui_test: ui_test_out.map(UiTest::new),
         background,
         taskbar_light: clairlune_platform::taskbar_is_light(),

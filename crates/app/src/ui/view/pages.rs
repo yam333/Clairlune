@@ -453,9 +453,7 @@ pub(crate) fn page(
                     for (i, (_, label)) in status.monitors.iter().enumerate() {
                         options.push((i + 1, label.as_str(), true));
                     }
-                    ui.horizontal_wrapped(|ui| {
-                        segmented(ui, theme, &mut pick, &options);
-                    });
+                    segmented_or_list(ui, theme, &mut pick, &options, "content-monitor");
                     ps.content_monitor = pick
                         .checked_sub(1)
                         .and_then(|i| status.monitors.get(i))

@@ -4,7 +4,8 @@
 
 use super::style::{self, c, colors};
 use super::view::{
-    Status, UiAction, empty_page, hairline, primary_button, quiet_button, status_note,
+    KeysTaken, Status, UiAction, empty_page, hairline, primary_button, quiet_button, status_note,
+    tile_columns, tile_rows,
 };
 use crate::archive::Entry;
 use crate::tokens::{radius, size, space};
@@ -58,7 +59,7 @@ fn megabytes(mb: f64) -> String {
 
 /// "14:00 stroll on the shore" style words for an entry.
 fn describe(e: &Entry) -> String {
-    if let Some(lbl) = e.label.as_deref().filter(|s| !s.is_empty()) {
+    if let Some(lbl) = e.label.as_deref().filter(|s| !s.trim().is_empty()) {
         return lbl.to_string();
     }
     if e.archetype == clairlune_render::img2ascii::PHOTO_ARCHETYPE {
@@ -117,6 +118,7 @@ pub fn show(
     actions: &mut Vec<UiAction>,
 ) {
     let t = colors(theme);
+    let keys = KeysTaken::now(ui.ctx());
     if let Some(sel) = &st.selected
         && !m.entries.iter().any(|e| &e.name == sel)
     {
@@ -212,11 +214,9 @@ pub fn show(
                 );
                 return;
             }
-            let grid_cols = ((ui.available_width() + space::S5) / (THUMB_W + space::S5))
-                .floor()
-                .max(1.0) as usize;
+            let grid_cols = tile_columns(ui, THUMB_W);
             let mut scroll_to_sel = false;
-            if !ui.ctx().text_edit_focused() {
+            if !keys.typing {
                 let step = ui.input(|i| {
                     if i.key_pressed(egui::Key::ArrowRight) {
                         Some(1isize)
@@ -244,7 +244,8 @@ pub fn show(
                     };
                     st.select(&newest_first[next_idx].name);
                     scroll_to_sel = true;
-                } else if !st.confirm_delete
+                } else if !keys.focused
+                    && !st.confirm_delete
                     && !m.status.busy
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     && let Some(sel) = &st.selected
@@ -265,11 +266,8 @@ pub fn show(
                     }
                     ui.label(RichText::new(&label).font(style::body_strong()));
                     ui.add_space(space::S2);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing = vec2(space::S5, space::S5);
-                        for e in &newest_first[i..j] {
-                            tile(ui, theme, st, m, e, scroll_to_sel, actions);
-                        }
+                    tile_rows(ui, &newest_first[i..j], grid_cols, |ui, e| {
+                        tile(ui, theme, st, m, e, scroll_to_sel, actions);
                     });
                     ui.add_space(space::S5);
                     i = j;
@@ -332,7 +330,9 @@ fn tile(
                 egui::StrokeKind::Outside,
             );
         }
-        if resp.double_clicked() && !m.status.busy {
+        // Enter on the one already chosen uses it, as a double-click does.
+        let again = resp.clicked() && selected && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if (resp.double_clicked() || again) && !m.status.busy {
             st.select(&e.name);
             actions.push(UiAction::ApplyArchive(e.name.clone()));
         } else if resp.clicked() {
@@ -379,12 +379,18 @@ fn action_bar(
         } else {
             format!("{} {}, seed {}", time_label(e), describe(e), e.seed)
         };
-        ui.label(RichText::new(heading).font(style::body_strong()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add_enabled_ui(!m.status.busy, |ui| {
                 if primary_button(ui, theme, "Use as wallpaper").clicked() {
                     actions.push(UiAction::ApplyArchive(e.name.clone()));
                 }
+            });
+            ui.add_space(space::S3);
+            // In what the button leaves: a picture's name can be any length.
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add(
+                    egui::Label::new(RichText::new(heading).font(style::body_strong())).truncate(),
+                );
             });
         });
     });

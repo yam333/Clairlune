@@ -84,7 +84,7 @@ mod hhmm {
     pub fn parse(s: &str) -> Option<u16> {
         let (h, m) = s.trim().split_once(':')?;
         let (h, m): (u16, u16) = (h.parse().ok()?, m.parse().ok()?);
-        (h < 24 && m < 60).then_some(h * 60 + m)
+        (h < 24 && m < 60).then(|| h * 60 + m)
     }
 
     pub fn format(m: u16) -> String {
@@ -187,12 +187,20 @@ impl Timeline {
     }
 
     /// Loads `timeline.toml`; a missing file is an empty timeline.
+    /// Reads the file. One that can't be read as a timeline is an error, with
+    /// a copy in `timeline.toml.bad`: the next edit in the app writes over it.
     pub fn load(path: &Path) -> Result<Self, String> {
-        match std::fs::read_to_string(path) {
-            Ok(t) => Self::from_toml(&t),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(e.to_string()),
-        }
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(e.to_string()),
+        };
+        std::str::from_utf8(&bytes)
+            .map_err(|_| "the file isn't UTF-8 text".to_string())
+            .and_then(Self::from_toml)
+            .inspect_err(|_| {
+                let _ = std::fs::write(path.with_extension("toml.bad"), &bytes);
+            })
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
@@ -1205,5 +1213,20 @@ mod edit_tests {
         assert_eq!(ids(&s.single), pairs(&[(60, "fri")]));
         // The file keeps what the editor made.
         assert_eq!(Timeline::from_toml(&s.to_toml()).unwrap(), s);
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_aside() {
+        let dir = std::env::temp_dir().join(format!("clairlune-tl-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("timeline.toml");
+        for bad in [&b"[[slot]]\nstart = "[..], b"\xff\xfe[\0"] {
+            std::fs::write(&p, bad).unwrap();
+            assert!(Timeline::load(&p).is_err());
+            // What the app does next: an edit is saved over it.
+            Timeline::default().save(&p).unwrap();
+            assert_eq!(std::fs::read(p.with_extension("toml.bad")).unwrap(), bad);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
