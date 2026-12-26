@@ -327,7 +327,7 @@ fn burst(d: &Drop, p: f64) -> Option<(f64, f64, u8, u8)> {
     const UP: f64 = 0.08;
     const OPEN: f64 = 0.34;
     if d.cycles == 1 {
-        return (p < UP).then(|| (d.x0, d.y0 + 0.22 * (1.0 - p / UP), d.glyph, d.level));
+        return (p < UP).then_some((d.x0, d.y0 + 0.22 * (1.0 - p / UP), d.glyph, d.level));
     }
     if !(UP..UP + OPEN).contains(&p) {
         return None;

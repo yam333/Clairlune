@@ -602,20 +602,6 @@ pub fn display_adapters(monitors: &[Monitor]) -> Vec<Option<DisplayAdapter>> {
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The pause-rule probes answer without failing (their values depend on
-    /// the session: a CI service session can count as locked).
-    #[test]
-    fn pause_probes_answer() {
-        let (locked, battery, off) = (session_locked(), on_battery(), displays_off());
-        eprintln!("locked {locked}, on battery {battery}, displays off {off}");
-        assert!(!off, "nothing has reported the displays off in a test");
-    }
-}
-
 /// Set by the watcher window: the monitor layout changed (plugged, moved,
 /// resolution, DPI or work area).
 static DISPLAYS_CHANGED: AtomicBool = AtomicBool::new(false);
@@ -737,5 +723,19 @@ impl SystemWatcher {
 impl Drop for SystemWatcher {
     fn drop(&mut self) {
         let _ = unsafe { DestroyWindow(self.hwnd) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pause-rule probes answer without failing (their values depend on
+    /// the session: a CI service session can count as locked).
+    #[test]
+    fn pause_probes_answer() {
+        let (locked, battery, off) = (session_locked(), on_battery(), displays_off());
+        eprintln!("locked {locked}, on battery {battery}, displays off {off}");
+        assert!(!off, "nothing has reported the displays off in a test");
     }
 }

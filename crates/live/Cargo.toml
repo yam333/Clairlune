@@ -15,11 +15,13 @@ categories = ["graphics", "rendering"]
 [dependencies]
 clairlune-scene.workspace = true
 clairlune-render.workspace = true
-clairlune-platform.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 pollster.workspace = true
 raw-window-handle.workspace = true
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+clairlune-platform.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 softbuffer.workspace = true
