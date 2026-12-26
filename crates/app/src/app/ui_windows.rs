@@ -153,6 +153,9 @@ impl App {
 
     /// Copies the archive entry on screen into the library.
     pub(crate) fn save_to_library(&mut self) {
+        if self.scene_is_gone(false) {
+            return;
+        }
         let dir = self.current.clone();
         self.save_dir_to_library(dir);
     }
@@ -284,12 +287,13 @@ impl App {
                 );
             }
             UiAction::DeleteArchive(name) => {
-                let dir = dir_of(&name);
-                if self.current.as_deref() == Some(dir.as_path()) {
-                    self.current = None;
-                }
                 self.status.note = Some(match archive.delete(&name) {
-                    Ok(()) => "Deleted from the archive.".to_string(),
+                    Ok(()) => {
+                        if self.current.as_deref() == Some(dir_of(&name).as_path()) {
+                            self.current = None;
+                        }
+                        "Deleted from the archive.".to_string()
+                    }
                     Err(e) => format!("Couldn't delete it: {e}"),
                 });
             }
@@ -372,11 +376,14 @@ impl App {
                 }
             }
             UiAction::UpdateLibrary(item) => {
+                let looks = |i: &library::Item| (i.theme, i.buddy, i.display);
+                let same = lib.get(&item.id).is_some_and(|i| looks(&i) == looks(&item));
                 if let Err(e) = lib.update(&item) {
                     self.status.note = Some(format!("Couldn't save the change: {e}"));
                 }
-                // Showing this item: apply its new choices right away.
-                if self.current.as_deref() == Some(lib.item_dir(&item.id).as_path()) {
+                // Showing this item: apply its new choices right away (a new
+                // name or tag changes nothing on screen).
+                if !same && self.current.as_deref() == Some(lib.item_dir(&item.id).as_path()) {
                     let applied = self
                         .timeline_applied
                         .as_ref()
@@ -393,23 +400,23 @@ impl App {
                     self.reapply(false);
                 }
             }
-            UiAction::DeleteLibrary { id, forget } => {
-                if self.current.as_deref() == Some(lib.item_dir(&id).as_path()) {
-                    self.current = None;
-                }
-                if !self.timeline.uses(&id).is_empty() {
-                    self.timeline.forget_item(&id, forget);
-                    if let Err(e) = self.timeline.save(&self.timeline_path) {
-                        tracing::warn!(target: "clairlune", error = %e, "could not save the timeline");
+            UiAction::DeleteLibrary { id, forget } => match lib.delete(&id) {
+                Ok(()) => {
+                    if self.current.as_deref() == Some(lib.item_dir(&id).as_path()) {
+                        self.current = None;
                     }
-                    self.timeline_stamp = file_stamp(&self.timeline_path);
-                    self.timeline_replanned();
+                    if !self.timeline.uses(&id).is_empty() {
+                        self.timeline.forget_item(&id, forget);
+                        if let Err(e) = self.timeline.save(&self.timeline_path) {
+                            tracing::warn!(target: "clairlune", error = %e, "could not save the timeline");
+                        }
+                        self.timeline_stamp = file_stamp(&self.timeline_path);
+                        self.timeline_replanned();
+                    }
+                    self.status.note = Some("Deleted from the library.".to_string());
                 }
-                self.status.note = Some(match lib.delete(&id) {
-                    Ok(()) => "Deleted from the library.".to_string(),
-                    Err(e) => format!("Couldn't delete it: {e}"),
-                });
-            }
+                Err(e) => self.status.note = Some(format!("Couldn't delete it: {e}")),
+            },
             UiAction::ExportLibrary { id, gif } => {
                 let dest = self.export_dir();
                 let source = Some(lib.item_dir(&id));

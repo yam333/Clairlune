@@ -1,0 +1,104 @@
+name: "Check: fake users"
+
+# Made-up people use Clairlune, each in their own way, to find what breaks
+# (throwaway machines only: they take the desktop over):
+# - on Linux, a crowd at clairlune-cli (scripts/fake_users_cli.py);
+# - on Windows and macOS, a crowd at simulated windows (ui/swarm.rs), and one
+#   after another at the real app, its files spoiled now and then
+#   (app/fake_user.rs).
+# Every run has other users; the seed in the log brings one back.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "First user's number (empty: from the run)"
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/check-fake-users.yml"
+      - "scripts/fake_users_cli.py"
+      - "crates/app/src/app/fake_user.rs"
+      - "crates/app/src/ui/swarm.rs"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  SEED: ${{ inputs.seed || format('{0}000', github.run_number) }}
+  # Release speed, with the checks a debug build has.
+  CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+
+jobs:
+  cli:
+    name: clairlune-cli on Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fake-users
+      - run: cargo build --release -p clairlune-cli
+      - run: python3 scripts/fake_users_cli.py target/release/clairlune-cli --seconds 60 --seed "$SEED"
+
+  windows:
+    name: A crowd at the windows (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fake-users-windows
+      - name: Seat them
+        shell: bash
+        env:
+          CLAIRLUNE_SWARM_SECONDS: "60"
+        run: CLAIRLUNE_SWARM_SEED="$SEED" cargo test -p clairlune --bin clairlune a_crowd_at -- --ignored --nocapture
+
+  app:
+    name: The real app (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: fake-users-app
+      - run: cargo build --release -p clairlune --features fake-users
+      - name: One user after another, on the same files
+        shell: bash
+        run: |
+          bad=0
+          mkdir -p out
+          for i in 1 2 3; do
+            log="out/user-$i.txt"
+            status=0
+            CLAIRLUNE_FAKE_USER="100,$((SEED + i))" ./target/release/clairlune > "$log" 2>&1 || status=$?
+            echo "::group::user $i ended with $status"
+            cat "$log"
+            echo "::endgroup::"
+            [ "$status" = 0 ] || bad=1
+            grep -q "kinds of problems" "$log" || { echo "user $i never finished"; bad=1; }
+          done
+          if [ "$RUNNER_OS" = Windows ]; then data="$LOCALAPPDATA/clairlune"; else data="$HOME/Library/Application Support/clairlune"; fi
+          cp -r "$data/logs" "$data/crashes" out/ 2>/dev/null || true
+          echo "Warnings and errors in the log, and how often:"
+          cat "$data"/logs/* | grep -E " (WARN|ERROR) " | sed -E 's/^[^ ]+ +//; s/[0-9]+/N/g' | cut -c1-220 | sort | uniq -c | sort -rn | head -40
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fake-users-${{ matrix.os }}
+          path: out

@@ -152,7 +152,9 @@ struct App {
     exe_replaced: Option<install::ExeStamp>,
     /// Lighter on Retina screens as the wallpaper on screen was drawn.
     lighter: bool,
+    /// The queue has a wallpaper being made or put back.
     busy: bool,
+    queue: app::jobs::Queue<Job>,
     /// When the schedule next changes the wallpaper (None: only on demand).
     next_change: Option<Instant>,
     next_check: Instant,
@@ -244,6 +246,8 @@ struct App {
     last_section: ui::view::Section,
     /// `--ui-test`: scripted open/close cycles with screenshots, then exit.
     ui_test: Option<UiTest>,
+    #[cfg(feature = "fake-users")]
+    fake_user: Option<app::fake_user::FakeUser>,
     /// Started quietly (at sign-in): no window at launch.
     background: bool,
     /// The taskbar's colour when last looked at (the tray mark follows it).
@@ -701,6 +705,8 @@ fn main() {
             )
         }
     };
+    #[cfg(feature = "fake-users")]
+    let fake_user = app::fake_user::FakeUser::from_env(&data_dir);
     let mut app = App {
         live,
         #[cfg(windows)]
@@ -732,6 +738,7 @@ fn main() {
         exe_replaced: None,
         lighter,
         busy: false,
+        queue: Default::default(),
         next_change: None,
         next_check: Instant::now() + CHECK_EVERY,
         last_wake: None,
@@ -774,6 +781,8 @@ fn main() {
             ..Default::default()
         },
         ui_test: ui_test_out.map(UiTest::new),
+        #[cfg(feature = "fake-users")]
+        fake_user,
         background,
         taskbar_light: clairlune_platform::taskbar_is_light(),
         tray_monitors: Vec::new(),
@@ -820,6 +829,10 @@ fn main() {
     }
     if let Err(e) = event_loop.run_app(&mut app) {
         tracing::error!(target: "clairlune", error = %e, "event loop ended with an error");
+    }
+    #[cfg(feature = "fake-users")]
+    if app.fake_user.as_ref().is_some_and(|u| !u.report()) {
+        std::process::exit(1);
     }
 }
 

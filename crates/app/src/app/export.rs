@@ -6,6 +6,9 @@ impl App {
     /// Saves the wallpaper on screen (not the newest archive entry: that's
     /// another one after Previous or a Library pick).
     pub(crate) fn export_png(&mut self) {
+        if self.scene_is_gone(true) {
+            return;
+        }
         let dest = self.export_dir();
         let theme = self
             .shown_theme
@@ -18,6 +21,22 @@ impl App {
             theme: Some(theme),
             buddy: Some(self.current_buddy.unwrap_or(self.settings.buddy.show)),
         });
+    }
+
+    /// Whether the wallpaper on screen was deleted since it was put there, so
+    /// there's nothing to save it from (said in a note). Saving would take
+    /// the newest one in the archive instead, which is another one. `still`:
+    /// its image on the main monitor would do.
+    pub(crate) fn scene_is_gone(&mut self, still: bool) -> bool {
+        let gone = self.scene_on_screen().is_none()
+            && self.shown_theme.is_some()
+            && !(still && self.shown_still.as_ref().is_some_and(|p| p.is_file()));
+        if gone {
+            self.status.note =
+                Some("The wallpaper on screen was deleted, so there is nothing to save.".into());
+            self.redraw_windows();
+        }
+        gone
     }
 
     /// Copies a wallpaper's primary PNG to the clipboard (signed when asked,
@@ -105,7 +124,7 @@ impl App {
     /// Decodes an image file (PNG, JPEG, WebP, GIF, BMP, TIFF) into the Studio.
     pub(crate) fn load_ascii_file(&mut self, path: &Path) {
         use clairlune_render::img2ascii::RgbaImage;
-        let loaded = image::open(path)
+        let loaded = open_image(path)
             .map_err(|e| format!("Couldn't open {}: {e}", path.display()))
             .and_then(|dyn_img| {
                 let rgba = dyn_img.into_rgba8();
@@ -170,8 +189,8 @@ impl App {
     pub(crate) fn save_ascii_txt(&mut self, name: &str, text: &str) {
         let dest = self.export_dir();
         let res = std::fs::create_dir_all(&dest).and_then(|()| {
-            let out = unique_export_path(&dest, &format!("{name}-ascii"), "txt");
-            std::fs::write(&out, text.as_bytes()).map(|()| out)
+            let out = unique_export_path(&dest, &format!("{}-ascii", file_name(name)), "txt");
+            clairlune_render::write_bytes(&out, text.as_bytes()).map(|()| out)
         });
         match res {
             Ok(path) => self.set_saved_note(&path),
@@ -186,8 +205,8 @@ impl App {
         let res =
             clairlune_render::img2ascii::encode_rgba_png(width, height, rgba).and_then(|png| {
                 std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
-                let out = unique_export_path(&dest, &format!("{name}-ascii"), "png");
-                std::fs::write(&out, png).map_err(|e| e.to_string())?;
+                let out = unique_export_path(&dest, &format!("{}-ascii", file_name(name)), "png");
+                clairlune_render::write_bytes(&out, &png).map_err(|e| e.to_string())?;
                 Ok(out)
             });
         match res {
@@ -198,6 +217,10 @@ impl App {
     }
 
     pub(crate) fn export_gif(&mut self) {
+        if self.scene_is_gone(false) {
+            return;
+        }
+        self.status.note = Some("Making the GIF...".to_string());
         let dest = self.export_dir();
         let theme = self
             .shown_theme
@@ -249,6 +272,38 @@ impl App {
     }
 }
 
+/// Opens an image by what's in it (a PNG saved as `.jpg` opens too), the
+/// right way up (phones turn photos with a tag, not the pixels).
+fn open_image(path: &Path) -> image::ImageResult<image::DynamicImage> {
+    use image::ImageDecoder;
+    let mut decoder = image::ImageReader::open(path)?
+        .with_guessed_format()?
+        .into_decoder()?;
+    let turned = decoder.orientation();
+    let mut img = image::DynamicImage::from_decoder(decoder)?;
+    if let Ok(turned) = turned {
+        img.apply_orientation(turned);
+    }
+    Ok(img)
+}
+
+/// An image's name as part of a file name every system takes.
+fn file_name(name: &str) -> String {
+    let clean: String = name
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '-',
+            c if c.is_control() => '-',
+            c => c,
+        })
+        .take(60)
+        .collect();
+    match clean.trim() {
+        "" => "image".into(),
+        c => c.into(),
+    }
+}
+
 fn unique_export_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let first = dir.join(format!("{stem}.{ext}"));
     if !first.exists() {
@@ -261,4 +316,47 @@ fn unique_export_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
         }
     }
     first
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_names_make_file_names() {
+        assert_eq!(file_name("Holiday 2026"), "Holiday 2026");
+        assert_eq!(file_name("../a:b\\c\n"), "..-a-b-c-");
+        assert_eq!(file_name("  "), "image");
+        assert_eq!(file_name(&"\u{6708}".repeat(300)).chars().count(), 60);
+    }
+
+    #[test]
+    fn images_open_by_what_they_are_and_the_right_way_up() {
+        let dir = std::env::temp_dir().join(format!("clairlune-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // 3 wide, 2 high.
+        let img = image::RgbImage::from_fn(3, 2, |x, _| image::Rgb([80 * x as u8, 0, 0]));
+        let png = dir.join("really a png.jpg");
+        img.save_with_format(&png, image::ImageFormat::Png).unwrap();
+        assert_eq!(open_image(&png).unwrap().width(), 3);
+        // A JPEG with the tag for "turn it a quarter".
+        let mut jpg = Vec::new();
+        img.write_to(
+            &mut std::io::Cursor::new(&mut jpg),
+            image::ImageFormat::Jpeg,
+        )
+        .unwrap();
+        let tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
+        let mut exif = vec![0xff, 0xe1, 0, (2 + 6 + tiff.len()) as u8];
+        exif.extend(b"Exif\0\0");
+        exif.extend(tiff);
+        jpg.splice(2..2, exif);
+        let phone = dir.join("phone.jpg");
+        std::fs::write(&phone, jpg).unwrap();
+        let turned = open_image(&phone).unwrap();
+        assert_eq!((turned.width(), turned.height()), (2, 3));
+        std::fs::write(&png, b"not an image").unwrap();
+        assert!(open_image(&png).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

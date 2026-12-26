@@ -245,7 +245,7 @@ impl ApplicationHandler<AppEvent> for App {
                 }
             }
             AppEvent::Done(Done::ReadyToRemove(error)) => {
-                self.busy = false;
+                self.job_over();
                 if let Some(e) = error {
                     tracing::info!(target: "clairlune", error = %e, "no earlier wallpaper put back");
                 }
@@ -267,6 +267,8 @@ impl ApplicationHandler<AppEvent> for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         clairlune_platform::with_autoreleasepool(|| {
             self.run_ui_test(event_loop);
+            #[cfg(feature = "fake-users")]
+            self.run_fake_user(event_loop);
             let now = Instant::now();
             self.watch_monitors(event_loop, now);
             if self.next_change.is_some_and(|t| now >= t) && !self.busy {
@@ -316,6 +318,10 @@ impl ApplicationHandler<AppEvent> for App {
             }
             if let Some(t) = self.ui_test.as_ref().and_then(|t| t.wake()) {
                 wake = wake.min(t);
+            }
+            #[cfg(feature = "fake-users")]
+            if let Some(u) = &self.fake_user {
+                wake = wake.min(u.wake());
             }
             // Windows with an animation running get their next frame on time.
             let now = Instant::now();

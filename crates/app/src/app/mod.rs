@@ -4,7 +4,9 @@
 mod actions;
 mod events;
 mod export;
-mod jobs;
+#[cfg(feature = "fake-users")]
+pub(crate) mod fake_user;
+pub(crate) mod jobs;
 mod rotation;
 mod system;
 pub(crate) mod ui_test;

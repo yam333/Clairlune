@@ -108,9 +108,7 @@ impl App {
                     let key = span::settings_key(&self.settings.display);
                     if key != self.span_key {
                         self.span_key = key;
-                        if self.current.is_some() && !self.restored() && !self.busy {
-                            self.reapply(false);
-                        }
+                        self.draw_again();
                     }
                     if let Some(t) = &self.tray {
                         t.show_theme(self.settings.theme.mode);
@@ -180,7 +178,7 @@ impl App {
             && !self.busy
         {
             tracing::info!(target: "clairlune", theme = theme.as_str(), "theme changed; re-rendering");
-            self.reapply(false);
+            self.draw_again();
         }
         self.check_timeline();
     }
@@ -248,9 +246,7 @@ impl App {
         // on screen is drawn again.
         if self.settings.live.lighter_on_retina != self.lighter {
             self.lighter = self.settings.live.lighter_on_retina;
-            if self.current.is_some() && !self.restored() {
-                self.reapply(false);
-            }
+            self.draw_again();
         }
         let live = self
             .current_live

@@ -13,6 +13,11 @@ readme.workspace = true
 keywords = ["wallpaper", "ascii-art", "desktop", "procedural", "live-wallpaper"]
 categories = ["graphics", "multimedia::images"]
 
+[features]
+# Only for the "Check: fake users" workflow: the app is used by a made-up
+# person (src/app/fake_user.rs). Never in a release.
+fake-users = []
+
 [[bin]]
 name = "clairlune"
 path = "src/main.rs"

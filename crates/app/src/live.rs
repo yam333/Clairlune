@@ -191,6 +191,13 @@ impl Live {
 
     pub fn set_fps(&mut self, fps: u32) {
         self.fps = fps.clamp(1, 60);
+        if let Some(d) = &self.desktop {
+            self.status = Some(playing_status(
+                self.playing().count(),
+                self.fps,
+                d.max_fps(),
+            ));
+        }
     }
 
     /// What to do on battery.
@@ -251,6 +258,7 @@ impl Live {
         }
         self.stop();
         if !self.enabled || self.scenes.is_empty() {
+            self.status = None;
             return;
         }
         self.start();
@@ -286,16 +294,10 @@ impl Live {
         match Host::start(players) {
             Ok(mut desktop) => {
                 desktop.cover_policy = cover_policy(self.cover_pause);
-                let n = self.playing().count();
-                let capped = if desktop.max_fps() < self.fps {
-                    format!(" (at most {} fps here)", desktop.max_fps())
-                } else {
-                    String::new()
-                };
-                self.status = Some(format!(
-                    "Playing on {n} monitor{} at {} fps{capped}.",
-                    if n == 1 { "" } else { "s" },
-                    self.fps.min(desktop.max_fps())
+                self.status = Some(playing_status(
+                    self.playing().count(),
+                    self.fps,
+                    desktop.max_fps(),
                 ));
                 self.desktop = Some(desktop);
                 self.next = Some(Instant::now());
@@ -432,6 +434,20 @@ impl Live {
             self.next
         }
     }
+}
+
+/// "Playing on 2 monitors at 30 fps."
+fn playing_status(monitors: usize, fps: u32, most: u32) -> String {
+    let capped = if most < fps {
+        format!(" (at most {most} fps here)")
+    } else {
+        String::new()
+    };
+    format!(
+        "Playing on {monitors} monitor{} at {} fps{capped}.",
+        if monitors == 1 { "" } else { "s" },
+        fps.min(most)
+    )
 }
 
 /// On battery now (logged when it changes from `was`).

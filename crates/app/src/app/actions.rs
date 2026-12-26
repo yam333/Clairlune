@@ -72,6 +72,13 @@ impl App {
         event_loop: &ActiveEventLoop,
     ) {
         use ui::view::UiAction;
+        #[cfg(feature = "fake-users")]
+        if let Some(u) = &mut self.fake_user {
+            u.reached(&action);
+            if app::fake_user::FakeUser::skips(&action) {
+                return;
+            }
+        }
         match action {
             UiAction::SettingsChanged => {
                 self.save_settings();
@@ -80,9 +87,7 @@ impl App {
                 let key = span::settings_key(&self.settings.display);
                 if key != self.span_key {
                     self.span_key = key;
-                    if self.current.is_some() && !self.restored() && !self.busy {
-                        self.reapply(false);
-                    }
+                    self.draw_again();
                 }
                 self.sync_tray();
                 self.check_permissions();
@@ -173,6 +178,9 @@ impl App {
                 self.export_png();
             }
             UiAction::CopyPng => {
+                if self.scene_is_gone(true) {
+                    return;
+                }
                 let theme = self
                     .shown_theme
                     .unwrap_or_else(|| apply::resolve_theme(&self.settings.theme));
@@ -267,7 +275,6 @@ impl App {
                 }
             }
             UiAction::SaveGif => {
-                self.status.note = Some("Making the GIF...".to_string());
                 self.export_gif();
             }
             UiAction::AnswerStartAtLogin(yes) => {

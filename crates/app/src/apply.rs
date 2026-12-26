@@ -199,7 +199,25 @@ pub enum Done {
     Restored,
     /// Remove Clairlune may go on: the old wallpaper is back, or why not.
     ReadyToRemove(Option<String>),
+    /// The wallpaper couldn't be made or set.
     Failed(String),
+    /// A PNG, GIF or library copy couldn't be saved; the wallpaper is fine.
+    NotSaved(String),
+}
+
+impl Job {
+    /// Whether it only writes a file, and leaves the desktop alone.
+    pub fn only_saves(&self) -> bool {
+        matches!(
+            self,
+            Job::Export { .. }
+                | Job::ExportGif { .. }
+                | Job::Photo {
+                    to_library: true,
+                    ..
+                }
+        )
+    }
 }
 
 /// The theme the settings resolve to right now.
@@ -801,6 +819,7 @@ pub fn worker(
         remember_users_wallpaper(h.as_ref(), s);
     }
     for job in jobs {
+        let only_saves = job.only_saves();
         let result = match (&archive, &store) {
             // A bug in one job (the crash report has it) mustn't leave the
             // app waiting on this thread for ever.
@@ -819,7 +838,10 @@ pub fn worker(
         if let Done::Failed(e) = &result {
             tracing::error!(target: "clairlune", error = %e, "job failed");
         }
-        done(result);
+        done(match result {
+            Done::Failed(e) if only_saves => Done::NotSaved(e),
+            other => other,
+        });
     }
 }
 
@@ -1570,16 +1592,17 @@ fn export_gif(
     };
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let out = dest.join(format!("{}.gif", file_stem(&dir)));
-    let file = std::io::BufWriter::new(std::fs::File::create(&out).map_err(|e| e.to_string())?);
-    let stats = clairlune_render::encode_package_gif(
-        &pkg,
-        theme,
-        buddy,
-        6000,
-        clairlune_render::Smoothness::Balanced,
-        sign.then_some(clairlune_render::SIGNATURE),
-        file,
-    )
+    let stats = clairlune_render::write_whole(&out, |file| {
+        clairlune_render::encode_package_gif(
+            &pkg,
+            theme,
+            buddy,
+            6000,
+            clairlune_render::Smoothness::Balanced,
+            sign.then_some(clairlune_render::SIGNATURE),
+            file,
+        )
+    })
     .map_err(|e| e.to_string())?;
     tracing::info!(target: "clairlune", path = %out.display(), frames = stats.frames_written, ms = stats.elapsed_ms, "exported gif");
     Ok(Done::Exported(out))
@@ -1633,7 +1656,7 @@ fn export(
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let out = dest.join(format!("{}.png", file_stem(&dir)));
     let bytes = png_bytes_for_export(&dir, still, theme, buddy, sign)?;
-    std::fs::write(&out, &bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+    clairlune_render::write_bytes(&out, &bytes).map_err(|e| format!("{}: {e}", out.display()))?;
     tracing::info!(target: "clairlune", path = %out.display(), sign, "exported");
     Ok(Done::Exported(out))
 }

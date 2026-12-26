@@ -98,6 +98,9 @@ pub struct UiWindow {
     repaint_at: Option<std::time::Instant>,
     /// Hidden behind other windows or on another Space.
     occluded: bool,
+    /// What the fake user does next, a frame at a time.
+    #[cfg(feature = "fake-users")]
+    fake: std::collections::VecDeque<Vec<egui::Event>>,
 }
 
 /// The graphics API the system is built around.
@@ -331,7 +334,28 @@ impl UiWindow {
             screenshot_to: None,
             repaint_at: None,
             occluded: false,
+            #[cfg(feature = "fake-users")]
+            fake: Default::default(),
         })
+    }
+
+    #[cfg(feature = "fake-users")]
+    pub fn fake_input(&mut self, frames: Vec<Vec<egui::Event>>) {
+        // (A minimized window isn't painted: they don't pile up.)
+        if self.fake.len() < 20 {
+            self.fake.extend(frames);
+        }
+        self.window.request_redraw();
+    }
+
+    #[cfg(feature = "fake-users")]
+    pub fn fake_context(&self) -> &egui::Context {
+        self.state.egui_ctx()
+    }
+
+    #[cfg(feature = "fake-users")]
+    pub fn fake_size(&self) -> egui::Vec2 {
+        self.state.egui_ctx().content_rect().size()
     }
 
     pub fn id(&self) -> WindowId {
@@ -540,7 +564,16 @@ impl UiWindow {
 
     /// Paints a frame; true when the window's own close button was pressed.
     fn paint(&mut self, model: &mut Model, actions: &mut Vec<UiAction>) -> bool {
-        let input = self.state.take_egui_input(&self.window);
+        #[allow(unused_mut)]
+        let mut input = self.state.take_egui_input(&self.window);
+        #[cfg(feature = "fake-users")]
+        if let Some(events) = self.fake.pop_front() {
+            input.focused = true;
+            input.events.extend(events);
+            if !self.fake.is_empty() {
+                self.window.request_redraw();
+            }
+        }
         let ctx = self.state.egui_ctx().clone();
         let size = self
             .window
@@ -585,9 +618,14 @@ impl UiWindow {
         let mut close = !ctx.text_edit_focused()
             && ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::W));
         match self.view.chrome.take() {
+            // (Those two wait for a real mouse button to be let go.)
+            #[cfg(feature = "fake-users")]
+            Some(view::Chrome::Drag | view::Chrome::Resize(_)) => {}
+            #[cfg(not(feature = "fake-users"))]
             Some(view::Chrome::Drag) => {
                 let _ = self.window.drag_window();
             }
+            #[cfg(not(feature = "fake-users"))]
             Some(view::Chrome::Resize(d)) => {
                 let _ = self.window.drag_resize_window(d);
             }
