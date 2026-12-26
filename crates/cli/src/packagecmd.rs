@@ -1,9 +1,11 @@
 //! `package`: save a scene as a frozen scene package, and
 //! play one back as a still (`generate --package`) or a GIF (`gif --package`).
 
-use crate::{ThemeArg, parse_size, random_seed, restrict_activity, restrict_archetype};
+use crate::{
+    LeftOut, ThemeArg, parse_size, random_seed, restrict_activity, restrict_archetype, save_to,
+};
 use clairlune_render::clock::Clock;
-use clairlune_render::{ScenePackage, save_png};
+use clairlune_render::{ScenePackage, encode_png};
 use clairlune_scene::{Aspect, ContentContext, Theme, compose};
 use clap::Args;
 use std::path::{Path, PathBuf};
@@ -49,6 +51,8 @@ pub fn package(args: PackageArgs) -> Result<(), String> {
     }
     let seed = args.seed.unwrap_or_else(random_seed);
     let recipe = compose(seed, Aspect::from_size(w, h), &ctx);
+    let mut left_out = LeftOut::default();
+    left_out.check(&ctx, &recipe);
     let pkg = ScenePackage::capture(&recipe, w, h).map_err(|e| e.to_string())?;
     if args.out.is_file() {
         return Err(format!(
@@ -58,15 +62,16 @@ pub fn package(args: PackageArgs) -> Result<(), String> {
     }
     pkg.save(&args.out)
         .map_err(|e| format!("writing {}: {e}", args.out.display()))?;
+    left_out.tell();
     let themes: Vec<&str> = pkg.themes().iter().map(|t| t.as_str()).collect();
-    println!("Clairlune scene package");
-    println!(
+    say!("Clairlune scene package");
+    say!(
         "  scene     seed {seed}, {} in {}",
         recipe.activity.as_deref().unwrap_or("no activity"),
         recipe.archetype
     );
-    println!("  size      {w}x{h}, themes {}", themes.join(" and "));
-    println!(
+    say!("  size      {w}x{h}, themes {}", themes.join(" and "));
+    say!(
         "  wrote     {} ({:.0} KB)",
         args.out.display(),
         folder_size(&args.out) as f64 / 1024.0
@@ -93,11 +98,8 @@ pub fn still_from_package(
     let (img, palette) = pkg
         .frame(theme, buddy, t, Clock::Live)
         .ok_or("the package has no frames")?;
-    if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    save_png(out, &img, palette).map_err(|e| format!("writing {}: {e}", out.display()))?;
-    println!(
+    save_to(out, |f| encode_png(&img, palette, f))?;
+    say!(
         "played {} ({}x{}, {}, t = {t} ms, generator {}) to {}",
         dir.display(),
         pkg.width,

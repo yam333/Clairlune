@@ -21,8 +21,8 @@ seed-9000000001-dark 9989a1cbde255be6
 seed-9000000001-light 563cc152f97f201b
 land-canyon-dark 1b3018a8b69ae7a9
 land-canyon-light ccd79641f8c94cf1
-land-forest-dark ce3efc80169ada0a
-land-forest-light 6691695e6d185b60
+land-forest-dark a23d768aec87ccda
+land-forest-light 180e3958d15d6ab9
 land-mountains-dark c5605a62535af0bf
 land-mountains-light cccc13688d88d231
 land-shore-dark 4c6fa3ca49516e0b
@@ -41,8 +41,8 @@ land-meadow-dark 780d8770c735d385
 land-meadow-light 6479adf7f66b7d3d
 land-lake-dark f107a77a901a673c
 land-lake-light 17efc092137d8287
-land-volcano-dark ee47f0758da8c038
-land-volcano-light 03546292039a4a8a
+land-volcano-dark 6f8c42ca1421e1b6
+land-volcano-light 580d5faacd300c3a
 land-islands-dark 724ee691b222f2ad
 land-islands-light 6796439be3ed548e
 land-lunar-dark b91cef91d11ed6d3

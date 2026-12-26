@@ -1,12 +1,9 @@
 //! `gif`: export a seamless looping GIF of a scene.
 
-use crate::{ThemeArg, parse_size, random_seed};
+use crate::{LeftOut, ThemeArg, parse_size, random_seed, restrict_activity, save_to};
 use clairlune_render::{ScenePackage, Smoothness, encode_gif, encode_package_gif};
-use clairlune_scene::activity::builtin_catalog;
 use clairlune_scene::{Aspect, BuildOptions, ContentContext, SceneRecipe, compose};
 use clap::{Args, ValueEnum};
-use std::fs::File;
-use std::io::BufWriter;
 use std::path::PathBuf;
 
 #[derive(Args)]
@@ -34,7 +31,7 @@ pub struct GifArgs {
     #[arg(long)]
     no_buddy: bool,
     /// Export a saved scene package instead, at its own size (see `package`).
-    #[arg(long, conflicts_with_all = ["seed", "recipe", "activity"])]
+    #[arg(long, conflicts_with_all = ["seed", "recipe", "size", "activity"])]
     package: Option<PathBuf>,
     /// Output GIF path.
     #[arg(long)]
@@ -62,22 +59,6 @@ impl From<SmoothnessArg> for Smoothness {
     }
 }
 
-/// The output file, its folder made first.
-fn create(out: &std::path::Path) -> Result<BufWriter<File>, String> {
-    if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
-    File::create(out)
-        .map(BufWriter::new)
-        .map_err(|e| format!("writing {}: {e}", out.display()))
-}
-
-/// An encoding error, with the half-written file taken away.
-fn failed(out: &std::path::Path, e: impl std::fmt::Display) -> String {
-    let _ = std::fs::remove_file(out);
-    e.to_string()
-}
-
 pub fn gif(args: GifArgs) -> Result<(), String> {
     if let Some(dir) = &args.package {
         let pkg = ScenePackage::load(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -87,19 +68,19 @@ pub fn gif(args: GifArgs) -> Result<(), String> {
         } else {
             pkg.themes()[0]
         };
-        let file = create(&args.out)?;
-        let stats = encode_package_gif(
-            &pkg,
-            theme,
-            !args.no_buddy,
-            args.loop_s * 1000,
-            args.smoothness.into(),
-            None,
-            file,
-        )
-        .map_err(|e| failed(&args.out, e))?;
+        let stats = save_to(&args.out, |f| {
+            encode_package_gif(
+                &pkg,
+                theme,
+                !args.no_buddy,
+                args.loop_s * 1000,
+                args.smoothness.into(),
+                None,
+                f,
+            )
+        })?;
         let bytes = std::fs::metadata(&args.out).map(|m| m.len()).unwrap_or(0);
-        println!(
+        say!(
             "exported {} as {}x{}, {} s loop, {} frames written, {:.1} MB: {}",
             dir.display(),
             stats.width,
@@ -112,6 +93,7 @@ pub fn gif(args: GifArgs) -> Result<(), String> {
         return Ok(());
     }
     let (width, height) = args.size;
+    let mut left_out = LeftOut::default();
     let recipe = match &args.recipe {
         Some(path) => {
             let text = std::fs::read_to_string(path)
@@ -121,16 +103,15 @@ pub fn gif(args: GifArgs) -> Result<(), String> {
         None => {
             let mut ctx = ContentContext::default();
             if let Some(id) = &args.activity {
-                if builtin_catalog().get(id).is_none() {
-                    return Err(format!("unknown activity `{id}`"));
-                }
-                ctx.enabled_activities = vec![id.clone()];
+                restrict_activity(&mut ctx, id)?;
             }
-            compose(
+            let recipe = compose(
                 args.seed.unwrap_or_else(random_seed),
                 Aspect::from_size(width, height),
                 &ctx,
-            )
+            );
+            left_out.check(&ctx, &recipe);
+            recipe
         }
     };
     let wanted: clairlune_scene::Theme = args.theme.into();
@@ -145,40 +126,42 @@ pub fn gif(args: GifArgs) -> Result<(), String> {
         },
         buddy: !args.no_buddy,
     };
-    let file = create(&args.out)?;
-    let stats = encode_gif(
-        &recipe,
-        &opts,
-        args.loop_s * 1000,
-        args.smoothness.into(),
-        file,
-    )
-    .map_err(|e| failed(&args.out, e))?;
+    let stats = save_to(&args.out, |f| {
+        encode_gif(
+            &recipe,
+            &opts,
+            args.loop_s * 1000,
+            args.smoothness.into(),
+            f,
+        )
+    })?;
+    left_out.tell();
     let bytes = std::fs::metadata(&args.out).map(|m| m.len()).unwrap_or(0);
-    println!("Clairlune GIF");
-    println!(
+    say!("Clairlune GIF");
+    say!(
         "  seed      {}  ({})",
         recipe.seed,
         recipe.activity.as_deref().unwrap_or("no activity")
     );
-    println!(
+    say!(
         "  size      {}x{}, {} s loop",
         stats.width,
         stats.height,
         stats.loop_ms / 1000
     );
-    println!(
+    say!(
         "  frames    {} rendered, {} written (identical frames merged)",
-        stats.frames_rendered, stats.frames_written
+        stats.frames_rendered,
+        stats.frames_written
     );
-    println!("  time      {} ms", stats.elapsed_ms);
-    println!(
+    say!("  time      {} ms", stats.elapsed_ms);
+    say!(
         "  wrote     {} ({:.1} MB)",
         args.out.display(),
         bytes as f64 / 1_048_576.0
     );
     if bytes > 25 * 1_048_576 {
-        println!("  note      over 25 MB; try a smaller --size or a lower --smoothness");
+        say!("  note      over 25 MB; try a smaller --size or a lower --smoothness");
     }
     Ok(())
 }

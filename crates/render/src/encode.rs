@@ -3,8 +3,7 @@
 
 use crate::IndexedImage;
 use crate::palette::IndexedPalette;
-use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, Write};
 use std::path::Path;
 
 /// Writes an indexed PNG.
@@ -24,10 +23,14 @@ pub fn encode_png<W: Write>(
     writer.finish()
 }
 
-/// Writes an indexed PNG to a file.
+/// Writes an indexed PNG to a file, whole or not at all.
 pub fn save_png(path: &Path, img: &IndexedImage, palette: &IndexedPalette) -> io::Result<()> {
-    let file = BufWriter::new(File::create(path)?);
-    encode_png(img, palette, file).map_err(io::Error::other)
+    crate::write_whole(path, |f| {
+        encode_png(img, palette, f).map_err(|e| match e {
+            png::EncodingError::IoError(e) => e,
+            other => io::Error::other(other),
+        })
+    })
 }
 
 /// Expands palette indices to RGBA8 (for tests, previews and GPU upload).

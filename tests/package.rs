@@ -237,6 +237,24 @@ fn a_damaged_package_is_an_error_not_a_crash() {
                 v["character"][0]["frames"][0]["y"] = u64::from(u32::MAX).into();
             }),
         ),
+        (
+            "frame without its origin",
+            Box::new(|v| {
+                let f = v["character"][0]["frames"][0].as_object_mut().unwrap();
+                f["anchors"].as_object_mut().unwrap().remove("origin");
+            }),
+        ),
+        (
+            "anchor miles away",
+            Box::new(|v| {
+                v["character"][0]["frames"][0]["anchors"]["origin"] =
+                    serde_json::json!([i32::MIN, 0]);
+            }),
+        ),
+        (
+            "animation without frames",
+            Box::new(|v| v["character"][0]["frames"] = Value::Array(Vec::new())),
+        ),
     ];
     for (what, edit) in &edits {
         let mut v = good.clone();
@@ -248,6 +266,40 @@ fn a_damaged_package_is_an_error_not_a_crash() {
     std::fs::write(&path, serde_json::to_string(&good).unwrap()).unwrap();
     assert!(ScenePackage::load(&dir).is_ok());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Freezing a scene into a folder that holds another leaves only the new one.
+#[test]
+fn saving_over_a_package_leaves_nothing_of_it() {
+    let pkg = |activity: &str| {
+        let ctx = ContentContext {
+            enabled_activities: vec![activity.into()],
+            ..ContentContext::default()
+        };
+        ScenePackage::capture(&compose(4, Aspect::from_size(W, H), &ctx), W, H).unwrap()
+    };
+    // Both themes and a journey's layers, then a night scene that stays put.
+    let (first, second) = (pkg("hike_ridge"), pkg("stargaze"));
+    assert_eq!((first.themes().len(), second.themes().len()), (2, 1));
+    let names = |dir: &std::path::Path| -> std::collections::BTreeSet<String> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect()
+    };
+    let (over, alone) = (temp("over"), temp("alone"));
+    first.save(&over).unwrap();
+    assert!(names(&over).iter().any(|n| n.starts_with("journey-")));
+    std::fs::write(over.join("mine.txt"), "not Clairlune's").unwrap();
+    second.save(&over).unwrap();
+    second.save(&alone).unwrap();
+    let mut left = names(&over);
+    assert!(left.remove("mine.txt"));
+    assert_eq!(left, names(&alone));
+    ScenePackage::load(&over).unwrap();
+    for d in [over, alone] {
+        let _ = std::fs::remove_dir_all(d);
+    }
 }
 
 /// A format-1 package committed to the repository must keep playing the same

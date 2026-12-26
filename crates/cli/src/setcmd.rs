@@ -1,7 +1,7 @@
 //! `monitors` and `set`: list the monitors, and render one scene per monitor
 //! at its physical size and set it as the desktop wallpaper (M5).
 
-use crate::{ThemeArg, random_seed, restrict_activity, restrict_archetype};
+use crate::{LeftOut, ThemeArg, random_seed, restrict_activity, restrict_archetype};
 use clairlune_platform::{Monitor, StillStore, detect, init_dpi_awareness};
 use clairlune_render::{encode_png, render_still};
 use clairlune_scene::hash::hash_label;
@@ -41,7 +41,7 @@ pub fn monitors() -> Result<(), String> {
     let host = detect().map_err(|e| e.to_string())?;
     let list = host.monitors().map_err(|e| e.to_string())?;
     let caps = host.capabilities();
-    println!(
+    say!(
         "{} ({} monitor{}, per-monitor images: {}, live: {})",
         host.name(),
         list.len(),
@@ -55,7 +55,7 @@ pub fn monitors() -> Result<(), String> {
             Ok(None) => "(no image)".to_string(),
             Err(e) => format!("(unknown: {e})"),
         };
-        println!(
+        say!(
             "{} {}x{} at ({}, {})",
             if m.primary { "*" } else { " " },
             m.width,
@@ -63,8 +63,8 @@ pub fn monitors() -> Result<(), String> {
             m.x,
             m.y
         );
-        println!("    id       {}", m.id);
-        println!("    current  {current}");
+        say!("    id       {}", m.id);
+        say!("    current  {current}");
     }
     Ok(())
 }
@@ -109,16 +109,18 @@ pub fn set(args: SetArgs) -> Result<(), String> {
             .remember_if_users(&snapshot)
             .map_err(|e| format!("saving the current wallpaper: {e}"))?
         {
-            println!("saved your current wallpaper; `restore` puts it back");
+            say!("saved your current wallpaper; `restore` puts it back");
         }
     }
     let base = args.seed.unwrap_or_else(random_seed);
     let wanted: Theme = args.theme.into();
-    println!("base seed {base}");
+    say!("base seed {base}");
+    let mut left_out = LeftOut::default();
     for m in &monitors {
         let started = Instant::now();
         let seed = monitor_seed(base, m);
         let recipe = compose(seed, Aspect::from_size(m.width, m.height), &ctx);
+        left_out.check(&ctx, &recipe);
         let opts = |theme| BuildOptions {
             width: m.width,
             height: m.height,
@@ -161,7 +163,7 @@ pub fn set(args: SetArgs) -> Result<(), String> {
             dry_run = args.dry_run,
             "wallpaper still"
         );
-        println!(
+        say!(
             "{} {}x{}  seed {seed}  {} in {}  ({})  {:.0} ms",
             if m.primary { "*" } else { " " },
             m.width,
@@ -171,8 +173,9 @@ pub fn set(args: SetArgs) -> Result<(), String> {
             theme.as_str(),
             started.elapsed().as_secs_f64() * 1e3
         );
-        println!("    {}  [{note}]", path.display());
+        say!("    {}  [{note}]", path.display());
     }
+    left_out.tell();
     Ok(())
 }
 
@@ -193,8 +196,8 @@ pub fn restore() -> Result<(), String> {
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "(no image)".to_string());
-        println!("restored {what}\n    on {id}");
+        say!("restored {what}\n    on {id}");
     }
-    println!("removed {removed} Clairlune still(s)");
+    say!("removed {removed} Clairlune still(s)");
     Ok(())
 }

@@ -25,6 +25,7 @@ pub mod palette;
 mod projectile;
 pub mod sign;
 mod tether;
+pub mod whole;
 
 pub use art::{BuiltinArt, OwnedPixmap, Pixmap, SceneArt};
 pub use atlas::GlyphAtlas;
@@ -42,6 +43,7 @@ pub use journey::JourneyBake;
 pub use package::{CustomTheme, PACKAGE_FORMAT, PackageError, ScenePackage};
 pub use palette::IndexedPalette;
 pub use sign::{SIGNATURE, Signature};
+pub use whole::{write_bytes, write_whole};
 
 use clairlune_scene::activity::builtin_catalog;
 use clairlune_scene::{BuildError, BuildOptions, SceneGraph, SceneRecipe, build};

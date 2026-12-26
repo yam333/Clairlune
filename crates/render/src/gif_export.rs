@@ -101,6 +101,12 @@ impl fmt::Display for GifError {
 
 impl std::error::Error for GifError {}
 
+impl From<std::io::Error> for GifError {
+    fn from(e: std::io::Error) -> Self {
+        GifError::Encode(e.into())
+    }
+}
+
 impl From<gif::EncodingError> for GifError {
     fn from(e: gif::EncodingError) -> Self {
         GifError::Encode(e)
@@ -210,6 +216,13 @@ pub fn encode_gif<W: Write>(
     Ok(stats)
 }
 
+/// Writes the GIF's last bytes and everything still buffered. (Dropping the
+/// encoder does too, but says nothing if the disk is full.)
+fn end<W: Write>(enc: gif::Encoder<W>) -> Result<(), GifError> {
+    enc.into_inner()?.flush()?;
+    Ok(())
+}
+
 /// Writes a looping GIF from a frame source: one global palette, changed
 /// boxes only, identical frames merged. Returns frames rendered and written.
 fn encode_frames<W: Write>(
@@ -290,7 +303,7 @@ fn encode_frames<W: Write>(
         enc.write_frame(&f)?;
         written += 1;
     }
-    drop(enc);
+    end(enc)?;
     Ok((delays.len(), written))
 }
 
@@ -348,7 +361,7 @@ pub fn encode_package_gif<W: Write>(
             ..gif::Frame::default()
         };
         enc.write_frame(&f)?;
-        drop(enc);
+        end(enc)?;
         return Ok(GifStats {
             width: pkg.width,
             height: pkg.height,

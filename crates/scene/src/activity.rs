@@ -703,6 +703,30 @@ mod tests {
         assert_eq!(c.data_hash, builtin_data_hash());
     }
 
+    /// Every weather a landscape offers can be seen there with someone in it:
+    /// one that no activity allows could be picked in Settings and never come.
+    #[test]
+    fn every_weather_of_every_landscape_goes_with_an_activity() {
+        let mut never = Vec::new();
+        for a in crate::archetype::ARCHETYPE_INFO
+            .iter()
+            .filter(|a| a.implemented)
+        {
+            for w in a.weather {
+                let only = [w.to_string()];
+                let n = Catalog::builtin()
+                    .activities
+                    .iter()
+                    .filter(|act| act.fits(a, &only))
+                    .count();
+                if n == 0 {
+                    never.push(format!("{w} in {}", a.id));
+                }
+            }
+        }
+        assert!(never.is_empty(), "{never:?}");
+    }
+
     #[test]
     fn validation_reports_bad_files() {
         let bad = r#"

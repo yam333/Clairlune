@@ -1,13 +1,10 @@
 //! `contact-sheet`: many seeds as small tiles in one image, for checking variety
 //! (activities, landscapes, palettes, character art) at a glance.
 
-use crate::{ThemeArg, parse_size};
+use crate::{LeftOut, ThemeArg, parse_size, save_to};
 use clairlune_render::{render_still, to_rgba};
-use clairlune_scene::activity::builtin_catalog;
 use clairlune_scene::{Aspect, BuildError, BuildOptions, ContentContext, Theme, compose};
 use clap::Args;
-use std::fs::File;
-use std::io::BufWriter;
 use std::path::PathBuf;
 
 #[derive(Args)]
@@ -73,7 +70,7 @@ pub fn contact_sheet(args: ContactArgs) -> Result<(), String> {
         ));
     }
     let (w, h) = (w as u32, h as u32);
-    if args.from.checked_add(u64::from(args.count)).is_none() {
+    if args.from.checked_add(u64::from(args.count - 1)).is_none() {
         return Err("--from plus --count goes past the last seed".into());
     }
     let mut rgb = vec![0u8; w as usize * h as usize * 3];
@@ -90,15 +87,14 @@ pub fn contact_sheet(args: ContactArgs) -> Result<(), String> {
     crate::restrict_palette(&mut ctx, args.palette.as_deref())?;
     crate::restrict_letters(&mut ctx, args.letters.as_deref())?;
     if let Some(id) = &args.activity {
-        if builtin_catalog().get(id).is_none() {
-            return Err(format!("unknown activity `{id}`"));
-        }
-        ctx.enabled_activities = vec![id.clone()];
+        crate::restrict_activity(&mut ctx, id)?;
     }
     let wanted: Theme = args.theme.into();
+    let mut left_out = LeftOut::default();
     for i in 0..args.count {
         let seed = args.from + u64::from(i);
         let recipe = compose(seed, Aspect::from_size(tw, th), &ctx);
+        left_out.check(&ctx, &recipe);
         let mut opts = BuildOptions {
             width: tw,
             height: th,
@@ -126,7 +122,7 @@ pub fn contact_sheet(args: ContactArgs) -> Result<(), String> {
                 rgb[d..d + 3].copy_from_slice(&tile[s..s + 3]);
             }
         }
-        println!(
+        say!(
             "  seed {seed:>6}  {:<13} {:<14} {}",
             recipe.activity.as_deref().unwrap_or("-"),
             recipe.archetype,
@@ -134,17 +130,16 @@ pub fn contact_sheet(args: ContactArgs) -> Result<(), String> {
         );
     }
 
-    if let Some(parent) = args.out.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let file = BufWriter::new(File::create(&args.out).map_err(|e| e.to_string())?);
-    let mut enc = png::Encoder::new(file, w, h);
-    enc.set_color(png::ColorType::Rgb);
-    enc.set_depth(png::BitDepth::Eight);
-    let mut writer = enc.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(&rgb).map_err(|e| e.to_string())?;
-    writer.finish().map_err(|e| e.to_string())?;
-    println!(
+    save_to(&args.out, |f| {
+        let mut enc = png::Encoder::new(f, w, h);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header()?;
+        writer.write_image_data(&rgb)?;
+        writer.finish()
+    })?;
+    left_out.tell();
+    say!(
         "wrote {} ({w}x{h}, {} tiles)",
         args.out.display(),
         args.count

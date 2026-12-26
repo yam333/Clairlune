@@ -1,5 +1,23 @@
 //! `clairlune-cli`: developer tool for rendering scenes without the desktop app.
 
+/// `println!` for a reader that may be gone (`| head`) or a disk that may be
+/// full: what matters is in the files, so a line that can't be printed is
+/// skipped instead of crashing the command.
+macro_rules! say {
+    ($($line:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($line)*);
+    }};
+}
+
+/// [`say`], on stderr.
+macro_rules! warn_user {
+    ($($line:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), $($line)*);
+    }};
+}
+
 mod contact;
 mod gifcmd;
 mod livecmd;
@@ -7,7 +25,7 @@ mod packagecmd;
 mod preview;
 mod setcmd;
 
-use clairlune_render::{render_still, save_png};
+use clairlune_render::{encode_png, render_still};
 use clairlune_scene::activity::builtin_catalog;
 use clairlune_scene::{
     APP_NAME, Aspect, BuildError, BuildOptions, ContentContext, SceneRecipe, Theme, compose,
@@ -15,7 +33,8 @@ use clairlune_scene::{
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::path::PathBuf;
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -46,7 +65,7 @@ fn set_scene_context(s: String) {
 }
 
 /// stderr (human-readable) plus an optional JSON-lines file (docs/dev/logging.md).
-fn init_logging(verbose: u8, log_file: Option<&std::path::Path>) -> Result<(), String> {
+fn init_logging(verbose: u8, log_file: Option<&Path>) -> Result<(), String> {
     use tracing_subscriber::{EnvFilter, Layer, fmt, prelude::*};
     let level = match verbose {
         0 => "warn",
@@ -59,6 +78,7 @@ fn init_logging(verbose: u8, log_file: Option<&std::path::Path>) -> Result<(), S
     };
     let stderr = fmt::layer()
         .with_writer(std::io::stderr)
+        .log_internal_errors(false)
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .with_filter(filter(level));
     let file = match log_file {
@@ -92,7 +112,7 @@ fn install_panic_hook() {
             .unwrap_or_default();
         let backtrace = std::backtrace::Backtrace::force_capture();
         tracing::error!(target: "clairlune_cli", %location, scene = %scene, panic = %info, %backtrace, "panic");
-        eprintln!(
+        warn_user!(
             "clairlune-cli crashed at {location} while working on: {scene}. Re-run with --log-file <path> -vv for details."
         );
     }));
@@ -175,7 +195,10 @@ struct GenerateArgs {
     #[arg(long, value_parser = clap::value_parser!(u64).range(..=MAX_TIME_MS))]
     time_ms: Option<u64>,
     /// Play a saved scene package instead (see `package`); no generator involved.
-    #[arg(long, conflicts_with_all = ["seed", "recipe", "activity", "archetype", "look", "contrast", "recipe_out"])]
+    #[arg(long, conflicts_with_all = [
+        "seed", "recipe", "size", "activity", "archetype", "weather", "look", "zoom",
+        "contrast", "palette", "letters", "recipe_out",
+    ])]
     package: Option<PathBuf>,
 }
 
@@ -270,8 +293,6 @@ pub(crate) fn restrict_activity(ctx: &mut ContentContext, id: &str) -> Result<()
     Ok(())
 }
 
-/// A seed from OS entropy: `RandomState` keys come from the OS random source.
-/// Forces a look and a contrast (either may be left to the defaults).
 /// Limits composition to one zoom.
 pub(crate) fn restrict_zoom(ctx: &mut ContentContext, zoom: Option<&str>) -> Result<(), String> {
     use clairlune_scene::ZOOMS;
@@ -320,6 +341,7 @@ pub(crate) fn restrict_letters(
     Ok(())
 }
 
+/// Forces a look and a contrast (either may be left to the defaults).
 pub(crate) fn restrict_look(
     ctx: &mut ContentContext,
     look: Option<&str>,
@@ -344,8 +366,63 @@ pub(crate) fn restrict_look(
     Ok(())
 }
 
+/// A seed from OS entropy: `RandomState` keys come from the OS random source.
 pub(crate) fn random_seed() -> u64 {
     RandomState::new().hash_one(0x5EED_u64)
+}
+
+/// Forced choices a scene couldn't take. Not everything goes with everything
+/// (no rain in a cave), so it is made without them, and says so.
+#[derive(Default)]
+pub(crate) struct LeftOut(std::collections::BTreeSet<String>);
+
+impl LeftOut {
+    pub(crate) fn check(&mut self, ctx: &ContentContext, recipe: &SceneRecipe) {
+        let any = ContentContext::default();
+        let activity = recipe.activity.as_deref().unwrap_or("none");
+        for (what, asked, usual, got) in [
+            (
+                "activity",
+                &ctx.enabled_activities,
+                &any.enabled_activities,
+                activity,
+            ),
+            (
+                "weather",
+                &ctx.enabled_weather,
+                &any.enabled_weather,
+                &recipe.weather,
+            ),
+        ] {
+            if let [one] = asked.as_slice()
+                && asked != usual
+                && one != got
+            {
+                self.0.insert(format!("{what} {one}"));
+            }
+        }
+    }
+
+    /// One line on stderr per choice left out.
+    pub(crate) fn tell(&self) {
+        for what in &self.0 {
+            warn_user!("note: {what} doesn't go with the other choices, so it was left out");
+        }
+    }
+}
+
+/// Writes an output file, its folder made first: the whole file, or nothing
+/// (and whatever was there before stays).
+pub(crate) fn save_to<T, E: From<std::io::Error> + std::fmt::Display>(
+    path: &Path,
+    write: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> Result<T, E>,
+) -> Result<T, String> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("creating {}: {e}", parent.display()))?;
+    }
+    clairlune_render::write_whole(path, write)
+        .map_err(|e| format!("writing {}: {e}", path.display()))
 }
 
 fn generate(args: GenerateArgs) -> Result<(), String> {
@@ -360,6 +437,7 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
     }
     let (width, height) = args.size;
     let started = Instant::now();
+    let mut left_out = LeftOut::default();
     let recipe = match &args.recipe {
         Some(path) => {
             let text = std::fs::read_to_string(path)
@@ -382,7 +460,9 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
             restrict_zoom(&mut ctx, args.zoom.as_deref())?;
             restrict_palette(&mut ctx, args.palette.as_deref())?;
             restrict_letters(&mut ctx, args.letters.as_deref())?;
-            compose(seed, Aspect::from_size(width, height), &ctx)
+            let recipe = compose(seed, Aspect::from_size(width, height), &ctx);
+            left_out.check(&ctx, &recipe);
+            recipe
         }
     };
     set_scene_context(format!(
@@ -411,53 +491,48 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
     })?;
     let rendered = started.elapsed();
 
-    if let Some(parent) = args.out.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("creating {}: {e}", parent.display()))?;
-    }
-    save_png(&args.out, &still.image, &still.palette)
-        .map_err(|e| format!("writing {}: {e}", args.out.display()))?;
+    save_to(&args.out, |f| encode_png(&still.image, &still.palette, f))?;
     if let Some(path) = &args.recipe_out {
-        std::fs::write(path, recipe.to_json())
-            .map_err(|e| format!("writing {}: {e}", path.display()))?;
+        save_to(path, |f| f.write_all(recipe.to_json().as_bytes()))?;
     }
+    left_out.tell();
     let total = started.elapsed();
     let bytes = std::fs::metadata(&args.out).map(|m| m.len()).unwrap_or(0);
 
-    println!("{APP_NAME} scene");
-    println!("  seed      {}", recipe.seed);
-    println!(
+    say!("{APP_NAME} scene");
+    say!("  seed      {}", recipe.seed);
+    say!(
         "  activity  {}",
         recipe
             .activity
             .as_deref()
             .unwrap_or("(none: archetype-first fallback)")
     );
-    println!(
+    say!(
         "  archetype {}  ({} {:?})",
         recipe.archetype,
         opts.theme.as_str(),
         still.graph.tod
     );
-    println!(
+    say!(
         "  size      {width}x{height}  grid {}x{} cells of {}x{} px",
         still.graph.grid.cols,
         still.graph.grid.rows,
         still.graph.grid.cell_w,
         still.graph.grid.cell_h
     );
-    println!(
+    say!(
         "  frame     t = {} ms (hero {} ms)",
         still.t_ms,
         clairlune_render::hero_time(&still.graph)
     );
-    println!("  palette   {} colours", still.palette.len());
-    println!(
+    say!("  palette   {} colours", still.palette.len());
+    say!(
         "  time      render {:.0} ms, total {:.0} ms",
         rendered.as_secs_f64() * 1e3,
         total.as_secs_f64() * 1e3
     );
-    println!(
+    say!(
         "  wrote     {} ({:.1} KB)",
         args.out.display(),
         bytes as f64 / 1024.0
@@ -468,7 +543,7 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if let Err(e) = init_logging(cli.verbose, cli.log_file.as_deref()) {
-        eprintln!("error: {e}");
+        warn_user!("error: {e}");
         return ExitCode::FAILURE;
     }
     install_panic_hook();
@@ -494,7 +569,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("error: {e}");
+            warn_user!("error: {e}");
             ExitCode::FAILURE
         }
     }

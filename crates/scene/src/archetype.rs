@@ -57,7 +57,8 @@ pub const WEATHERS: [&str; 28] = [
 
 /// Weather a landscape has of its own (`crate::local_weather`): it comes
 /// with any activity that is fine with no weather at all.
-pub const LOCAL_WEATHERS: [&str; 11] = [
+pub const LOCAL_WEATHERS: [&str; 12] = [
+    "ash",
     "spray",
     "sandstorm",
     "tumbleweed",

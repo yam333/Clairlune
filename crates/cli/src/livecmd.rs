@@ -36,7 +36,7 @@ pub fn live(_args: LiveArgs) -> Result<(), String> {
 #[cfg(windows)]
 pub fn live(args: LiveArgs) -> Result<(), String> {
     use crate::setcmd::monitor_seed;
-    use crate::{random_seed, restrict_activity, restrict_archetype};
+    use crate::{LeftOut, random_seed, restrict_activity, restrict_archetype};
     use clairlune_live::Player;
     use clairlune_live::desktop::Desktop;
     use clairlune_platform::windows_live::{process_cpu_time, process_memory, pump_messages_until};
@@ -58,7 +58,7 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
         .remember_if_users(&snapshot)
         .map_err(|e| format!("saving the current wallpaper: {e}"))?
     {
-        println!("saved your current wallpaper; `restore` puts it back");
+        say!("saved your current wallpaper; `restore` puts it back");
     }
     let mut ctx = ContentContext::default();
     if let Some(id) = &args.archetype {
@@ -69,12 +69,14 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
     }
     let base = args.seed.unwrap_or_else(random_seed);
     let wanted: Theme = args.theme.into();
-    println!("base seed {base}");
+    say!("base seed {base}");
     let mut scenes = Vec::new();
     let mut stills = Vec::new();
+    let mut left_out = LeftOut::default();
     for m in &monitors {
         let seed = monitor_seed(base, m);
         let recipe = compose(seed, Aspect::from_size(m.width, m.height), &ctx);
+        left_out.check(&ctx, &recipe);
         let pkg = ScenePackage::capture(&recipe, m.width, m.height)
             .map_err(|e| format!("seed {seed}: {e}"))?;
         let theme = if pkg.themes().contains(&wanted) {
@@ -89,7 +91,7 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
         let path = store.write(&m.id, &png).map_err(|e| e.to_string())?;
         host.set_static(m, &path).map_err(|e| e.to_string())?;
         store.prune(&m.id, &path);
-        println!(
+        say!(
             "{} {}x{}  seed {seed}  {} in {}  ({})",
             if m.primary { "*" } else { " " },
             m.width,
@@ -102,12 +104,13 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
         scenes.push((m.clone(), player));
         stills.push((m.clone(), path));
     }
+    left_out.tell();
 
     let mem_before = process_memory();
     let mut desktop = Desktop::start(scenes)?;
     // The host's own cap (GDI, or a scrolling scene) as the app has it.
     let fps = args.fps.clamp(1, desktop.max_fps());
-    println!(
+    say!(
         "live: playing behind the icons for {} s at {fps} fps, presenting with {}",
         args.seconds,
         desktop.presenter()
@@ -126,7 +129,7 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
     let mut peak_mem = 0u64;
     while Instant::now() < end {
         if !desktop.healthy() {
-            println!("the desktop layer went away (Explorer restarted?); stopping");
+            say!("the desktop layer went away (Explorer restarted?); stopping");
             break;
         }
         let s = desktop.tick()?;
@@ -163,7 +166,7 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
     }
     pump_messages_until(Instant::now() + Duration::from_millis(200));
     let mb = |b: u64| b as f64 / (1024.0 * 1024.0);
-    println!(
+    say!(
         "{frames} frames in {:.1} s ({:.1} fps); per frame {:.2} ms busy (worst {:.2}), {:.0} px copied",
         wall.as_secs_f64(),
         frames as f64 / wall.as_secs_f64(),
@@ -173,23 +176,23 @@ pub fn live(args: LiveArgs) -> Result<(), String> {
     );
     let per = |d: Duration| d.as_secs_f64() * 1e3 / frames.max(1) as f64;
     if stalls > 0 {
-        println!("  presents that waited over 50 ms: {stalls}, at frames {stall_frames:?}");
+        say!("  presents that waited over 50 ms: {stalls}, at frames {stall_frames:?}");
     }
     if covered_frames > 0 {
-        println!("  monitor-frames paused behind a covering window: {covered_frames}");
+        say!("  monitor-frames paused behind a covering window: {covered_frames}");
     }
-    println!(
+    say!(
         "  of which upload {:.2} ms ({:.0} rects), draw and present {:.2} ms",
         per(upload),
         rects as f64 / frames.max(1) as f64,
         per(present)
     );
-    println!(
+    say!(
         "CPU {:.2}% of one core; memory {:.0} MB before live, {:.0} MB peak",
         cpu.as_secs_f64() / wall.as_secs_f64() * 100.0,
         mb(mem_before),
         mb(peak_mem)
     );
-    println!("stopped; the still is the wallpaper. `restore` puts your own back.");
+    say!("stopped; the still is the wallpaper. `restore` puts your own back.");
     Ok(())
 }

@@ -34,6 +34,7 @@ use clairlune_scene::activity::{Activity, Catalog, builtin_catalog};
 use clairlune_scene::{
     BuildError, BuildOptions, Rgb, SceneGraph, SceneRecipe, SpriteKind, Theme, build_with,
 };
+use clairlune_sprites::sheet::ORIGIN;
 use clairlune_sprites::{Animation, Character, Frame, PackagedCharacter, builtin_character};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -459,7 +460,23 @@ impl ScenePackage {
         let tmp = dir.join("package.json.part");
         std::fs::write(&tmp, json)?;
         std::fs::rename(tmp, dir.join("package.json"))?;
+        self.remove_leftovers(dir);
         Ok(())
+    }
+
+    /// Images of a scene saved in `dir` before that this one doesn't have.
+    fn remove_leftovers(&self, dir: &Path) {
+        for theme in [Theme::Dark, Theme::Light] {
+            let t = self.theme(theme);
+            if t.is_none() {
+                let _ = std::fs::remove_file(dir.join(background_name(theme)));
+            }
+            let journey = t.and_then(|t| t.graph.journey.as_ref());
+            let mut layer = journey.map_or(0, |j| j.layers.len());
+            while std::fs::remove_file(dir.join(layer_name(theme, layer))).is_ok() {
+                layer += 1;
+            }
+        }
     }
 
     /// Reads a package written by this or an older version.
@@ -478,6 +495,12 @@ impl ScenePackage {
                 .iter()
                 .map(|f| sheet.frame(f))
                 .collect::<Result<Vec<_>, _>>()?;
+            if frames.is_empty() {
+                return Err(PackageError::Invalid(format!(
+                    "`{}` has no frames",
+                    a.state
+                )));
+            }
             character.insert(
                 &a.activity,
                 &a.state,
@@ -876,6 +899,11 @@ impl SpriteSheetReader {
             return Err(PackageError::Invalid(
                 "a frame lies outside sprites.png".into(),
             ));
+        }
+        // Drawn from its origin; anchors are places in (or near) the frame.
+        let near = |a: &(i32, i32)| a.0.unsigned_abs().max(a.1.unsigned_abs()) < 1 << 16;
+        if !f.anchors.contains_key(ORIGIN) || !f.anchors.values().all(near) {
+            return Err(PackageError::Invalid("a frame's anchors".into()));
         }
         let mut pixels = Vec::with_capacity((f.width * f.height) as usize);
         for y in f.y..f.y + f.height {

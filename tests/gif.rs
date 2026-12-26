@@ -123,3 +123,41 @@ fn gif_sizes_stay_small() {
         );
     }
 }
+
+/// A disk with this much room left. Like a file behind a buffer, it only
+/// says it's full when the last bytes are pushed out.
+struct NearlyFull {
+    room: usize,
+    held: usize,
+}
+
+impl std::io::Write for NearlyFull {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.held += b.len();
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        if self.held > self.room {
+            return Err(std::io::ErrorKind::StorageFull.into());
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn a_gif_that_did_not_fit_on_the_disk_is_an_error() {
+    let (w, h) = (160, 90);
+    let recipe = recipe_for("stroll", 3, w, h);
+    let opts = BuildOptions {
+        width: w,
+        height: h,
+        theme: Theme::Dark,
+        buddy: true,
+    };
+    let gif = |room| {
+        let disk = NearlyFull { room, held: 0 };
+        encode_gif(&recipe, &opts, 6000, Smoothness::BatterySaver, disk)
+    };
+    assert!(gif(usize::MAX).is_ok());
+    assert!(gif(100).is_err());
+}
