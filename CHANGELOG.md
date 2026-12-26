@@ -8,6 +8,63 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Fixed
+
+Wallpapers
+
+- A wallpaper picked while another is being made comes next. It used to be
+  dropped, and with an ASCII wallpaper changes were paused with nothing new
+  on screen. A setting changed meanwhile is drawn too.
+- Deleting the wallpaper on screen no longer stops it from following the
+  theme, and Save wallpaper says it is gone instead of saving another one.
+- Renaming or tagging the Library item on screen no longer draws the wallpaper
+  again.
+- Spread across: a monitor dragged far from the others stays near them, as the
+  scene could grow too big to draw. Letting go outside the window ends the
+  drag.
+- Rain and ash can happen in every landscape that offers them. With them in the
+  mix, some seeds now come with other weather. Saved wallpapers stay as they
+  are.
+- Live's line in Settings shows the new frame rate right away and goes away
+  after Restore my wallpaper.
+
+Windows
+
+- Controls and labels no longer end up past the edge of a window that is small
+  or zoomed in. Zooming stops where a page would no longer fit.
+- Enter does one thing at a time in the Library and the Archive, and never
+  uses a wallpaper while you type its name.
+- Pictures and letters can't go missing in a window that was hidden, and
+  memory they used is given back.
+- Rotation says "a new scene only on demand" when that is what it does.
+
+Files
+
+- Settings or a timeline that can't be read are kept beside the new file with
+  the ending .bad, also when an editor saved them in another encoding. The
+  timeline used to be lost at the next change.
+- A damaged archive list is made again from the folders, and never empties the
+  archive.
+- A Library folder copied by hand is an item of its own. Deleting the copy
+  used to delete the original.
+- Saved PNGs, GIFs and text are written whole or not at all, so a full disk
+  never costs the file that was there.
+- Image to ASCII turns phone photos the right way up and opens pictures that
+  have another type's ending.
+- The diagnostics file leaves out the location typed in for sunset times.
+- Updates are checked again after the computer's clock was wrong.
+
+clairlune-cli
+
+- Files are written whole or not at all, and folders for them are made where
+  needed.
+- A choice that doesn't go with the others is named on the error output
+  instead of being left out silently.
+- Options that --package can't follow are errors, as are damaged scene
+  packages. Neither they nor a closed pipe crash it.
+- contact-sheet takes the very last seed, and an unknown activity lists the
+  ones there are.
+
 ## [0.37.3] - 2026-12-15
 
 ### Fixed
