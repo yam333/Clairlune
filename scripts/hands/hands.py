@@ -643,6 +643,27 @@ class Hands:
             time.sleep(1.5)
         raise Skip(f"{title} doesn't go to that screen")
 
+    def drag_across(self):
+        """Back and forth between two screens, the window stays in the hand."""
+        if len(system.screens()) < 2:
+            raise Skip("one screen")
+        self.close_windows()
+        w = self.open_settings("General")
+        two = self.rng.sample(system.screens(), 2)
+        off = []
+        for i in range(8):
+            ax, ay, ar, ab = two[i % 2].area
+            x, y, r, b = w.rect
+            hold = (x + (r - x) * 0.6, y + system.TITLE)
+            to = (min(ax + self.rng.uniform(40, 160) + hold[0] - x, ar - 60), ay + self.rng.uniform(30, 60))
+            system.drag([hold, ((hold[0] + to[0]) / 2, (hold[1] + to[1]) / 2), to])
+            time.sleep(1)
+            w = self.window("Clairlune Settings")
+            off.append(round(abs(w.rect[1] + system.TITLE - to[1])))
+        self.did.append(f"  {[s.scale for s in two]}: off by {off}")
+        if max(off) > 40:
+            raise Wrong("let go of on the way to another screen")
+
     def front_across_screens(self):
         """What's picked in the menu comes to the front, also when it's on
         another screen than the rest of the windows."""
@@ -896,7 +917,7 @@ class Hands:
             self.save, self.save, self.look_at_the_menu, self.menu_by_accessibility, self.menu_from_behind, self.open_from_menu,
             self.one_monitor, self.quit_and_come_back, self.second_start, self.pick_folder, self.pick_folder,
             self.pick_image, self.pick_image, self.close_under_picker, self.openings, self.drag_window,
-            self.drag_window, self.resize_window, self.minimize, self.front_across_screens, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
+            self.drag_window, self.resize_window, self.minimize, self.front_across_screens, self.drag_across, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
             self.screens, self.screens_with_menu_open, self.spread, self.displays_sleep, self.the_clock,
             self.desktop_restarts, self.alt_tap,
         ]  # fmt: skip

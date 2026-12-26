@@ -179,7 +179,7 @@ def tray_icon():
     for e in ask("tray", app, 0):
         x, y, r, b = e["rect"]
         # Before the menu bar has found it a place it's off the screen.
-        if r - x > 8 and y >= -1 and any(s.x <= x < s.x + s.w for s in screens()):
+        if r - x > 8 and any(s.x <= x < s.x + s.w and s.y - 1 <= y < s.y + s.h for s in screens()):
             return e["rect"]
     return None
 
