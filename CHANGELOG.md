@@ -49,6 +49,8 @@ Windows
   smaller. The buttons on the right used to end up off the screen.
 - A button that is held down for longer, or clicked while the computer is busy,
   still counts.
+- The rows on Settings' Display page stay in place while live starts. They used
+  to jump from under the mouse, and the click changed something else.
 - A long message in Settings no longer covers the names of the pages.
 - Previous wallpaper is grey when there is nothing to go back to.
 - Narrator and VoiceOver can read and use every window, and every field, list

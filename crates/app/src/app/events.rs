@@ -311,6 +311,10 @@ impl ApplicationHandler<AppEvent> for App {
             }
             let live_next = self.live.tick(Instant::now());
             self.set_metronome(live_next.is_some());
+            if self.shown_live != self.live.status {
+                self.shown_live.clone_from(&self.live.status);
+                self.redraw_windows();
+            }
             let mut wake = self.next_check;
             if !self.busy {
                 if let Some(t) = self.next_change {

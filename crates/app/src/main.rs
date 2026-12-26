@@ -203,6 +203,8 @@ struct App {
     tray: Option<tray::Tray>,
     /// The live wallpaper (Live mode), playing what's on screen.
     live: live::Live,
+    /// What the windows last said about it.
+    shown_live: Option<String>,
     /// Windows: the live metronome's frame interval in microseconds (0:
     /// idle, parked), and its thread, to wake it.
     #[cfg(windows)]
@@ -781,6 +783,7 @@ fn main() {
         current_theme: None,
         current_buddy: None,
         current_live: None,
+        shown_live: None,
         tray: None,
         timeline,
         timeline_stamp: file_stamp(&timeline_path),

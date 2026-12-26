@@ -1112,6 +1112,12 @@ impl Desk {
                 self.status.seed = self.dice.chance(2).then(|| self.dice.next());
                 self.status.is_photo = self.dice.chance(3);
                 self.status.live_active = self.dice.chance(2);
+                self.status.live = [
+                    None,
+                    Some("Playing on 2 monitors at 30 fps.".into()),
+                    Some("Live isn't available here (system call failed: no Progman window: The system cannot find the file specified. (0x80070002)); the still frame is the wallpaper.".into()),
+                ][self.dice.below(3)]
+                .clone();
                 self.status.next_in_minutes = *self.dice.pick(&[
                     None,
                     Some(0),
@@ -1523,6 +1529,29 @@ fn arrows_on_a_focused_button_leave_the_chosen_wallpaper_alone() {
     desk.press_key(1, Key::ArrowRight, Modifiers::NONE);
     assert_eq!(desk.screens[1].library.selected, chosen);
     assert!(desk.problems.is_empty(), "{:?}", desk.problems);
+}
+
+#[test]
+fn live_starting_leaves_the_rows_where_they_are() {
+    let mut desk = tidy();
+    let settings = desk.screens.iter().position(|s| s.kind == Kind::Settings);
+    let settings = settings.unwrap();
+    desk.screens[settings].size = vec2(1200.0, 900.0);
+    desk.screens[settings].view.section = view::Section::Display;
+    desk.settings.display.mode = crate::settings::WallpaperMode::Live;
+    let mut row = |live: Option<&str>| {
+        desk.status.live = live.map(Into::into);
+        for _ in 0..4 {
+            desk.frame(settings, vec![]);
+        }
+        find(
+            &desk.screens[settings],
+            egui::Role::RadioButton,
+            "Spread across",
+        )
+    };
+    let before = row(None);
+    assert_eq!(before, row(Some("Playing on 2 monitors at 30 fps.")));
 }
 
 #[test]

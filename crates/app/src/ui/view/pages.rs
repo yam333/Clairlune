@@ -297,9 +297,17 @@ pub(crate) fn page(
                     ],
                 );
             });
-            if s.display.mode == WallpaperMode::Live
-                && let Some(live) = &status.live
-            {
+            if s.display.mode == WallpaperMode::Live {
+                // Always a line: one that came later would push the rows away
+                // from under the mouse.
+                let live = status
+                    .live
+                    .as_deref()
+                    .unwrap_or(if status.live_active || status.busy {
+                        "Starting\u{2026}"
+                    } else {
+                        "Not playing."
+                    });
                 ui.label(
                     RichText::new(live)
                         .font(style::mono())
