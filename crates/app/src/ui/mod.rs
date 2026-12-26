@@ -19,8 +19,10 @@ use crate::settings::Settings;
 use clairlune_scene::{APP_NAME, Theme};
 use egui::ViewportId;
 use egui_winit::accesskit_winit;
+use std::cell::Cell;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use view::{Status, UiAction, ViewState};
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
@@ -105,7 +107,7 @@ pub struct UiWindow {
     /// Save the next frame to this PNG (UI review screenshots).
     pub screenshot_to: Option<std::path::PathBuf>,
     /// When egui wants its next frame (an animation running), if not now.
-    repaint_at: Option<std::time::Instant>,
+    repaint_at: Option<Instant>,
     /// Hidden behind other windows or on another Space.
     occluded: bool,
     /// Pictures and letters the painter had no surface to put up or take
@@ -212,6 +214,26 @@ fn zoom_keys(ctx: &egui::Context, zoom: &mut f32, room: f32) {
         *zoom = to;
         ctx.request_repaint();
     }
+}
+
+/// How long a window that's to be in front is seen to, and how often.
+const FRONT_WITHIN: Duration = Duration::from_secs(2);
+const FRONT_EVERY: Duration = Duration::from_millis(50);
+
+thread_local! {
+    /// The window last brought forward, if the app wasn't in front then: which,
+    /// when, and when to look at it again.
+    static WANTED: Cell<Option<(WindowId, Instant, Instant)>> = const { Cell::new(None) };
+}
+
+/// Brings a window to the front. macOS brings the app there a moment later,
+/// and then gives the keyboard to the window of ours it likes best, with
+/// several screens often another one: see [`UiWindow::front_due`].
+fn come_forward(window: &Window) {
+    let now = Instant::now();
+    let wanted = !clairlune_platform::is_active();
+    WANTED.set(wanted.then(|| (window.id(), now, now + FRONT_EVERY)));
+    window.focus_window();
 }
 
 /// What a window event means for the app.
@@ -325,7 +347,7 @@ impl UiWindow {
         if let Some(at) = at {
             place::keep_at(&window, at);
         }
-        window.focus_window();
+        come_forward(&window);
         Ok(UiWindow {
             kind,
             library: library_view::LibraryState::default(),
@@ -462,7 +484,7 @@ impl UiWindow {
 
     /// Asks for the frame egui wanted by now; returns when the next one is
     /// due, for the event loop to wake then.
-    pub fn redraw_due(&mut self, now: std::time::Instant) -> Option<std::time::Instant> {
+    pub fn redraw_due(&mut self, now: Instant) -> Option<Instant> {
         if self.occluded && self.screenshot_to.is_none() {
             return None;
         }
@@ -484,7 +506,30 @@ impl UiWindow {
     /// Brings the window forward (restoring it when minimized).
     pub fn focus(&self) {
         self.window.set_minimized(false);
-        self.window.focus_window();
+        come_forward(&self.window);
+    }
+
+    /// Sees to it that the window last brought forward gets there (see
+    /// [`come_forward`]). Returns when to look again.
+    pub fn front_due(&self, now: Instant) -> Option<Instant> {
+        let (id, asked, look) = WANTED.get()?;
+        if id != self.id() {
+            return None;
+        }
+        if now < look {
+            return Some(look);
+        }
+        let active = clairlune_platform::is_active();
+        if (active && self.window.has_focus()) || now > asked + FRONT_WITHIN {
+            WANTED.set(None);
+            return None;
+        }
+        if active {
+            self.window.focus_window();
+        }
+        let look = now + FRONT_EVERY;
+        WANTED.set(Some((id, asked, look)));
+        Some(look)
     }
 
     /// Lets it be as small as a screen that's smaller than its least size.
@@ -772,14 +817,13 @@ impl UiWindow {
         match delay {
             Some(d) if d.is_zero() => {
                 if self.occluded && self.screenshot_to.is_none() {
-                    self.repaint_at =
-                        Some(std::time::Instant::now() + std::time::Duration::from_millis(250));
+                    self.repaint_at = Some(Instant::now() + Duration::from_millis(250));
                 } else {
                     self.window.request_redraw();
                 }
             }
-            Some(d) if d < std::time::Duration::from_secs(3600) => {
-                self.repaint_at = Some(std::time::Instant::now() + d);
+            Some(d) if d < Duration::from_secs(3600) => {
+                self.repaint_at = Some(Instant::now() + d);
             }
             _ => {}
         }

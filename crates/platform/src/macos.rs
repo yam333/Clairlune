@@ -13,7 +13,7 @@
 use crate::{Capabilities, Monitor, PlatformError, Snapshot, WallpaperHost, sort_monitors};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSScreen, NSWorkspace};
+use objc2_app_kit::{NSApplication, NSScreen, NSWorkspace};
 use objc2_core_graphics::{
     CGDisplayModelNumber, CGDisplaySerialNumber, CGDisplayUnitNumber, CGDisplayVendorNumber,
 };
@@ -112,6 +112,10 @@ pub fn backing_scale(id: &str) -> Option<f64> {
 }
 
 /// The host for macOS.
+pub(crate) fn is_active() -> bool {
+    MainThreadMarker::new().is_none_or(|mtm| NSApplication::sharedApplication(mtm).isActive())
+}
+
 pub(crate) struct MacHost;
 
 impl MacHost {

@@ -328,6 +328,19 @@ pub fn earn_front() {
     windows::earn_front();
 }
 
+/// Whether the app is the one in front. Known on macOS only, where that's the
+/// app's and not each window's (elsewhere: true).
+pub fn is_active() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos::is_active()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
+
 /// Draws pop-up menus (the tray's) dark or light, or as apps are (`None`).
 /// Windows only; macOS menus follow the system by themselves.
 pub fn set_menu_theme(dark: Option<bool>) {

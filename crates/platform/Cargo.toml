@@ -26,7 +26,7 @@ raw-window-handle.workspace = true
 libc.workspace = true
 objc2.workspace = true
 objc2-foundation.workspace = true
-objc2-app-kit.workspace = true
+objc2-app-kit = { workspace = true, features = ["NSApplication", "NSResponder"] }
 objc2-core-graphics.workspace = true
 dispatch2.workspace = true
 block2.workspace = true

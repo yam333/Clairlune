@@ -352,7 +352,7 @@ impl ApplicationHandler<AppEvent> for App {
             .into_iter()
             .flatten()
             {
-                if let Some(t) = w.redraw_due(now) {
+                for t in [w.redraw_due(now), w.front_due(now)].into_iter().flatten() {
                     wake = wake.min(t);
                 }
             }

@@ -56,6 +56,8 @@ Windows
 - macOS: the menu bar menu opens with the keyboard and VoiceOver too.
 - macOS: installed with cargo, Clairlune is a menu bar app like the
   downloaded one, without a Dock icon.
+- macOS: the window picked in the menu bar menu gets the keyboard, also when
+  another one is open on the main screen.
 - Windows: a window dragged to a monitor with another scale keeps its size. It
   used to grow or shrink too much.
 - Windows: a click right after a file picker closed counts, also when the mouse
