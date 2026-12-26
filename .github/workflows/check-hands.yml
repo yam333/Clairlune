@@ -1,0 +1,149 @@
+name: "Check: real hands"
+
+# The real app used from the outside, on throwaway machines with extra screens
+# (scripts/hands): a real mouse and keyboard on the tray menu, the system's
+# file pickers and the windows' edges, screens plugged in and pulled out,
+# displays asleep, the clock moved, the desktop restarted. The seed in the log
+# brings the same hands back.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Which hands (empty: from the run)"
+        default: ""
+      seconds:
+        description: "How long each machine goes on"
+        default: "240"
+      only:
+        description: "Only these tasks (names, by commas)"
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/check-hands.yml"
+      - "scripts/hands/**"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  GH_TOKEN: ${{ github.token }}
+  SEED: ${{ inputs.seed || github.run_number }}
+  SECONDS_FOR_IT: ${{ inputs.seconds || '240' }}
+  ONLY: ${{ inputs.only }}
+  # Release speed, with the checks a debug build has.
+  CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+  CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+  # Quicker to build than a real release.
+  CARGO_PROFILE_RELEASE_LTO: "off"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v7
+      # The same code is built only once.
+      - uses: actions/cache@v6
+        id: app
+        with:
+          path: app
+          key: hands-app-2-${{ runner.os }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'assets/**') }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.app.outputs.cache-hit != 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          shared-key: hands
+      - if: steps.app.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cargo build --release -p clairlune
+          mkdir -p app
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/clairlune.exe app/
+          else
+            # In the last release's bundle: a menu bar app, as people have it.
+            gh release download --repo yam333/Clairlune --pattern "Clairlune_*_aarch64.dmg" --dir rel
+            mnt=$(mktemp -d)
+            hdiutil attach rel/*.dmg -mountpoint "$mnt" -nobrowse -readonly
+            ditto "$mnt/Clairlune.app" app/Clairlune.app
+            hdiutil detach "$mnt"
+            cp target/release/clairlune app/Clairlune.app/Contents/MacOS/clairlune
+            codesign --force --deep -s - app/Clairlune.app
+            # And as `cargo install` leaves it.
+            cp target/release/clairlune app/
+          fi
+          ls -l app
+
+  # Between them they do everything once, then go on with anything.
+  hands:
+    name: Hands ${{ matrix.share }} (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        share: [1, 2, 3, 4]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: app
+          key: hands-app-2-${{ runner.os }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'assets/**') }}
+          fail-on-cache-miss: true
+      # Virtual screens: a signed driver, with the tool its makers install it
+      # with, both pinned.
+      - name: Two more screens (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $w = New-Item -ItemType Directory "$env:RUNNER_TEMP\vdd"
+          curl.exe -sSfLo "$w\vdd.zip" https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip
+          curl.exe -sSfLo "$w\nef.zip" https://github.com/nefarius/nefcon/releases/download/v1.21.1/nefcon_v1.21.1.zip
+          if ((Get-FileHash "$w\vdd.zip").Hash -ne "9238068c6288e05445381e7bfb111d71e1a554d44f5f9293d5156d181c83c066") { throw "another driver" }
+          if ((Get-FileHash "$w\nef.zip").Hash -ne "28292f4b1417484db6ad23c47ffc18ea99d3de3bdb3bbbe60c8ed11703a3780a") { throw "another nefcon" }
+          Expand-Archive "$w\vdd.zip" "$w\vdd"; Expand-Archive "$w\nef.zip" "$w\nef"
+          $inf = (Get-ChildItem "$w\vdd" -Recurse -Filter MttVDD.inf).FullName; $dir = Split-Path $inf
+          $cert = (Get-AuthenticodeSignature "$dir\MttVDD.cat").SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new("TrustedPublisher", "LocalMachine")
+          $store.Open("ReadWrite"); $store.Add($cert); $store.Close()
+          New-Item -ItemType Directory -Force C:\VirtualDisplayDriver | Out-Null
+          (Get-Content "$dir\vdd_settings.xml" -Raw) -replace "<count>1</count>", "<count>2</count>" | Set-Content C:\VirtualDisplayDriver\vdd_settings.xml
+          & "$w\nef\x64\nefconc.exe" --create-device-node --hardware-id Root\MttVDD --class-name Display --class-guid 4D36E968-E325-11CE-BFC1-08002BE10318
+          & "$w\nef\x64\nefconc.exe" --install-driver --inf-path $inf
+          Start-Sleep 6
+          pip install --quiet --disable-pip-version-check comtypes==1.5.1 pillow==12.2.0
+      - name: Helper (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          clang -fobjc-arc -Wall -framework Cocoa scripts/hands/hands.m -o "$RUNNER_TEMP/hands"
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet --disable-pip-version-check pillow==12.2.0
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+          echo "HANDS_HELPER=$RUNNER_TEMP/hands" >> "$GITHUB_ENV"
+      - name: Hands on
+        shell: bash
+        env:
+          PYTHONUNBUFFERED: "1"
+          PYTHONIOENCODING: utf-8
+        run: |
+          app=app/Clairlune.app/Contents/MacOS/clairlune
+          [ "${{ matrix.share }}" = 4 ] && app=app/clairlune
+          [ "$RUNNER_OS" = Windows ] && app=app/clairlune.exe
+          python scripts/hands/hands.py "$app" --seconds "$SECONDS_FOR_IT" --seed "$SEED" --share "${{ matrix.share }}/4" --only "$ONLY" --out out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hands-${{ matrix.os }}-${{ matrix.share }}
+          path: out
