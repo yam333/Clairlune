@@ -520,6 +520,7 @@ mod tests {
         let path = temp("monitors");
         s.save(&path).unwrap();
         assert_eq!(Settings::reload(&path).unwrap(), s);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
         // Nothing left set apart: the entry goes.
         s.edit_monitor("DISPLAY1", "Left (2560x1440, main)", |m| m.still = false);
         s.edit_monitor("DISPLAY2", "Right (1920x1080)", |m| m.content = None);
