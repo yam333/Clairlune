@@ -457,6 +457,32 @@ pub fn process_memory() -> u64 {
     if ok { pmc.WorkingSetSize as u64 } else { 0 }
 }
 
+/// The part of the monitor nearest to a rectangle that the taskbar leaves:
+/// left, top, width and height, in pixels.
+pub fn work_area(x: i32, y: i32, w: u32, h: u32) -> Option<(i32, i32, u32, u32)> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect,
+    };
+    let rect = RECT {
+        left: x,
+        top: y,
+        right: x + w as i32,
+        bottom: y + h as i32,
+    };
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let near = unsafe { MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST) };
+    if !unsafe { GetMonitorInfoW(near, &mut info) }.as_bool() {
+        return None;
+    }
+    let r = info.rcWork;
+    let (w, h) = ((r.right - r.left) as u32, (r.bottom - r.top) as u32);
+    Some((r.left, r.top, w, h))
+}
+
 /// For each monitor: is its work area hidden behind one window (a maximized
 /// or full-screen app)? Live frames there are wasted, and DWM throttles a
 /// covered window's presents (a 300 ms stall per frame here), so the live

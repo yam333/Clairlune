@@ -199,6 +199,9 @@ pub(crate) fn day_bar(
 ) {
     let t = colors(look.theme);
     let resp = ui.interact(bar, Id::unique(("tl-bar", day)), Sense::click_and_drag());
+    resp.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, true, crate::timeline::day_name(day))
+    });
     let x_of = |m: u16| bar.left() + bar.width() * f32::from(m) / f32::from(DAY_MINUTES);
     let minute_at = |x: f32| (x - bar.left()) / bar.width() * f32::from(DAY_MINUTES);
     let fine = ui.input(|i| i.modifiers.shift);

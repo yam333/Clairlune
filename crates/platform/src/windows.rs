@@ -4,6 +4,7 @@
 //! Rectangles are physical pixels once the process is Per-Monitor DPI Aware v2.
 
 use crate::{Capabilities, Monitor, PlatformError, Snapshot, WallpaperHost, sort_monitors};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Com::{
@@ -35,6 +36,17 @@ pub(crate) fn attach_parent_console() {
     use ::windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
     // Fails harmlessly when there's no parent console (started from Explorer).
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
+/// Windows lets a process bring a window forward when the last input was its
+/// own: an empty one, which moves and presses nothing.
+pub(crate) fn earn_front() {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+    let nothing = INPUT {
+        r#type: INPUT_MOUSE,
+        ..Default::default()
+    };
+    unsafe { SendInput(&[nothing], size_of::<INPUT>() as i32) };
 }
 
 /// Opens a web page in the default browser through the shell (no command
@@ -240,7 +252,7 @@ pub(crate) fn set_menu_theme(dark: Option<bool>) {
 }
 
 pub(crate) struct WindowsHost {
-    dw: IDesktopWallpaper,
+    dw: RefCell<IDesktopWallpaper>,
 }
 
 fn os(e: windows::core::Error) -> PlatformError {
@@ -262,10 +274,48 @@ impl WindowsHost {
         // S_FALSE (already initialised on this thread) and RPC_E_CHANGED_MODE
         // (initialised as multithreaded by someone else) both leave COM usable.
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-        let dw: IDesktopWallpaper =
-            unsafe { CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL) }.map_err(os)?;
-        Ok(WindowsHost { dw })
+        Ok(WindowsHost {
+            dw: RefCell::new(desktop_wallpaper().map_err(os)?),
+        })
     }
+
+    /// Asks Explorer, which has the wallpaper: when it restarted since, the
+    /// new one (waiting for it to be back).
+    fn ask<T>(
+        &self,
+        what: impl Fn(&IDesktopWallpaper) -> windows::core::Result<T>,
+    ) -> Result<T, PlatformError> {
+        let mut answer = what(&self.dw.borrow());
+        for _ in 0..40 {
+            match &answer {
+                Err(e) if explorer_gone(e.code()) => {}
+                _ => break,
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            answer = desktop_wallpaper().and_then(|new| {
+                *self.dw.borrow_mut() = new;
+                what(&self.dw.borrow())
+            });
+        }
+        answer.map_err(os)
+    }
+}
+
+fn desktop_wallpaper() -> windows::core::Result<IDesktopWallpaper> {
+    unsafe { CoCreateInstance(&DesktopWallpaper, None, CLSCTX_ALL) }
+}
+
+/// The process on the other side ended (its restart, a crash).
+fn explorer_gone(code: windows::core::HRESULT) -> bool {
+    [
+        0x8007_06BA, // RPC_S_SERVER_UNAVAILABLE
+        0x8007_06BE, // RPC_S_CALL_FAILED
+        0x8001_0007, // RPC_E_SERVER_DIED
+        0x8001_0012, // RPC_E_SERVER_DIED_DNE
+        0x8001_0108, // RPC_E_DISCONNECTED
+        0x8008_0005, // CO_E_SERVER_EXEC_FAILURE
+    ]
+    .contains(&(code.0 as u32))
 }
 
 impl WallpaperHost for WindowsHost {
@@ -281,12 +331,13 @@ impl WallpaperHost for WindowsHost {
     }
 
     fn monitors(&self) -> Result<Vec<Monitor>, PlatformError> {
-        let count = unsafe { self.dw.GetMonitorDevicePathCount() }.map_err(os)?;
+        let count = self.ask(|dw| unsafe { dw.GetMonitorDevicePathCount() })?;
         let mut out = Vec::new();
         for i in 0..count {
-            let id = take_pwstr(unsafe { self.dw.GetMonitorDevicePathAt(i) }.map_err(os)?);
+            let id = take_pwstr(self.ask(|dw| unsafe { dw.GetMonitorDevicePathAt(i) })?);
             // Detached monitors stay in the list but have no rectangle.
-            let Ok(r) = (unsafe { self.dw.GetMonitorRECT(&HSTRING::from(id.as_str())) }) else {
+            let at = HSTRING::from(id.as_str());
+            let Ok(r) = self.ask(|dw| unsafe { dw.GetMonitorRECT(&at) }) else {
                 continue;
             };
             let (w, h) = (r.right - r.left, r.bottom - r.top);
@@ -310,7 +361,8 @@ impl WallpaperHost for WindowsHost {
     }
 
     fn current(&self, monitor: &Monitor) -> Result<Option<PathBuf>, PlatformError> {
-        let p = unsafe { self.dw.GetWallpaper(&HSTRING::from(monitor.id.as_str())) }.map_err(os)?;
+        let id = HSTRING::from(monitor.id.as_str());
+        let p = self.ask(|dw| unsafe { dw.GetWallpaper(&id) })?;
         let s = take_pwstr(p);
         Ok((!s.is_empty()).then(|| PathBuf::from(s)))
     }
@@ -324,14 +376,12 @@ impl WallpaperHost for WindowsHost {
         }
         // Our images match each monitor's size, so Fill shows them 1:1; it also
         // covers the monitor if its mode changed since rendering.
-        unsafe { self.dw.SetPosition(DWPOS_FILL) }.map_err(os)?;
-        unsafe {
-            self.dw.SetWallpaper(
-                &HSTRING::from(monitor.id.as_str()),
-                &HSTRING::from(path.as_os_str()),
-            )
-        }
-        .map_err(os)
+        self.ask(|dw| unsafe { dw.SetPosition(DWPOS_FILL) })?;
+        let (id, path) = (
+            HSTRING::from(monitor.id.as_str()),
+            HSTRING::from(path.as_os_str()),
+        );
+        self.ask(|dw| unsafe { dw.SetWallpaper(&id, &path) })
     }
 
     fn snapshot(&self) -> Result<Snapshot, PlatformError> {
@@ -343,14 +393,14 @@ impl WallpaperHost for WindowsHost {
                 monitors.push((m.id, current));
             }
         }
-        let position = unsafe { self.dw.GetPosition() }.ok().map(|p| p.0);
+        let position = self.ask(|dw| unsafe { dw.GetPosition() }).ok().map(|p| p.0);
         Ok(Snapshot { monitors, position })
     }
 
     fn restore(&self, snapshot: &Snapshot) -> Result<(), PlatformError> {
         let connected = self.monitors()?;
         if let Some(p) = snapshot.position {
-            unsafe { self.dw.SetPosition(DESKTOP_WALLPAPER_POSITION(p)) }.map_err(os)?;
+            self.ask(|dw| unsafe { dw.SetPosition(DESKTOP_WALLPAPER_POSITION(p)) })?;
         }
         // Every monitor gets its own back, even when one fails.
         let mut first_error = None;
@@ -365,12 +415,9 @@ impl WallpaperHost for WindowsHost {
             }
             // An empty path means "no image" (the background colour).
             let path = path.as_deref().map(|p| p.as_os_str()).unwrap_or_default();
-            let set = unsafe {
-                self.dw
-                    .SetWallpaper(&HSTRING::from(id.as_str()), &HSTRING::from(path))
-            };
-            if let Err(e) = set {
-                first_error.get_or_insert(os(e));
+            let (id, path) = (HSTRING::from(id.as_str()), HSTRING::from(path));
+            if let Err(e) = self.ask(|dw| unsafe { dw.SetWallpaper(&id, &path) }) {
+                first_error.get_or_insert(e);
             }
         }
         first_error.map_or(Ok(()), Err)

@@ -104,6 +104,7 @@ pub(crate) fn theme_schedule(ui: &mut Ui, theme: Theme, s: &mut Settings) {
         let location = settled_text(
             ui,
             "theme-location",
+            "Location",
             &mut s.theme.location,
             "40.71, -74.01",
             220.0,
@@ -137,6 +138,7 @@ pub(crate) fn theme_schedule(ui: &mut Ui, theme: Theme, s: &mut Settings) {
         let light = settled_text(
             ui,
             "theme-light-from",
+            "Light from",
             &mut s.theme.light_from,
             "",
             CLOCK_W,
@@ -146,6 +148,7 @@ pub(crate) fn theme_schedule(ui: &mut Ui, theme: Theme, s: &mut Settings) {
         let dark = settled_text(
             ui,
             "theme-dark-from",
+            "Dark from",
             &mut s.theme.dark_from,
             "",
             CLOCK_W,
@@ -247,13 +250,15 @@ pub(crate) fn page(
             }
             row(ui, theme, "From a seed", "", |ui| {
                 let show = ui.button("Show").clicked();
-                let field = ui.add(
-                    egui::TextEdit::singleline(&mut ps.seed)
-                        .font(style::mono())
-                        .hint_text("seed")
-                        .char_limit(20)
-                        .desired_width(200.0),
-                );
+                let field = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut ps.seed)
+                            .font(style::mono())
+                            .hint_text("seed")
+                            .char_limit(20)
+                            .desired_width(200.0),
+                    )
+                    .accessible_name("Seed");
                 let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if show || entered {
                     match ps.seed.trim().parse::<u64>() {
@@ -453,7 +458,9 @@ pub(crate) fn page(
                     for (i, (_, label)) in status.monitors.iter().enumerate() {
                         options.push((i + 1, label.as_str(), true));
                     }
-                    segmented_or_list(ui, theme, &mut pick, &options, "content-monitor");
+                    ui.name_inputs("Monitor", |ui| {
+                        segmented_or_list(ui, theme, &mut pick, &options, "content-monitor");
+                    });
                     ps.content_monitor = pick
                         .checked_sub(1)
                         .and_then(|i| status.monitors.get(i))

@@ -143,12 +143,13 @@ pub(crate) fn arrangement(
         let m = &placed[i];
         let r = rects[i];
         let id = ui.make_persistent_id(("arrange", &m.id));
-        let resp = ui
-            .interact(r, id, Sense::click_and_drag())
-            .on_hover_cursor(egui::CursorIcon::Grab)
-            .on_hover_text(
-                "Drag to line it up with the others. Double-click: the scene centres here.",
-            );
+        let resp = ui.interact(r, id, Sense::click_and_drag());
+        resp.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, true, m.main, label(&m.id))
+        });
+        let resp = resp.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text(
+            "Drag to line it up with the others. Double-click: the scene centres here.",
+        );
         let lifted = moving.is_some_and(|(j, _)| j == i);
         if lifted {
             p.rect_filled(
@@ -168,7 +169,7 @@ pub(crate) fn arrangement(
                 p.rect_filled(r, 5.0, c(t.bg_raised));
             }
         }
-        let edge = if lifted || resp.hovered() {
+        let edge = if lifted || resp.hovered() || resp.has_focus() {
             Stroke::new(2.0, c(t.accent_text))
         } else {
             Stroke::new(1.0, alpha(t.text, 0.45))
@@ -198,7 +199,8 @@ pub(crate) fn arrangement(
         .interact(
             bar.expand(4.0),
             ui.make_persistent_id("arrange-bar"),
-            Sense::drag(),
+            // (Only the mouse can use it: no stop for Tab.)
+            Sense::DRAG,
         )
         .on_hover_cursor(egui::CursorIcon::Grab)
         .on_hover_text("The scene centres on this monitor: drag the bar to another.");
@@ -233,7 +235,9 @@ pub(crate) fn arrangement(
     // Monitors: double-click to centre the scene there; drag to move.
     for (i, resp) in responses.into_iter().enumerate() {
         let Some(resp) = resp else { continue };
-        if resp.double_clicked() {
+        // (Enter does it too.)
+        if resp.double_clicked() || resp.clicked() && !resp.clicked_by(egui::PointerButton::Primary)
+        {
             s.display.span_main = Some(placed[i].id.clone());
         }
         // Held where it was pressed, not where the drag was noticed (a few
@@ -273,13 +277,11 @@ pub(crate) fn arrangement(
             pos2(panel.right() - 34.0, panel.top() + 6.0),
             vec2(28.0, 28.0),
         );
-        let resp = ui
-            .interact(
-                reset,
-                ui.make_persistent_id("arrange-reset"),
-                Sense::click(),
-            )
-            .on_hover_text("Back to the system's arrangement");
+        let back = "Back to the system's arrangement";
+        let id = ui.make_persistent_id("arrange-reset");
+        let resp = ui.interact(reset, id, Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, back));
+        let resp = resp.on_hover_text(back);
         if resp.hovered() {
             p.rect_filled(reset, 7.0, alpha(t.text, 0.08));
         }
@@ -492,5 +494,32 @@ mod tests {
         h.frame(Vec::new());
         assert_eq!(h.settings.display.span_main, None);
         assert!(!span::customised(&h.settings.display));
+    }
+
+    #[test]
+    fn the_keyboard_centres_the_scene_too() {
+        let mut h = Harness::new();
+        let press = |h: &mut Harness, key: egui::Key| {
+            for pressed in [true, false] {
+                h.frame(vec![Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                }]);
+            }
+        };
+        let laptop = h.rect("laptop");
+        for _ in 0..12 {
+            let on = h.ctx.memory(|m| m.focused());
+            if on.is_some_and(|id| h.ctx.read_response(id).is_some_and(|r| r.rect == laptop)) {
+                press(&mut h, egui::Key::Enter);
+                assert_eq!(h.settings.display.span_main.as_deref(), Some("laptop"));
+                return;
+            }
+            press(&mut h, egui::Key::Tab);
+        }
+        panic!("Tab never came to the laptop");
     }
 }

@@ -7,6 +7,7 @@ pub mod archive_view;
 pub mod ascii_view;
 pub mod glass;
 pub mod library_view;
+mod place;
 pub mod style;
 #[cfg(test)]
 mod swarm;
@@ -17,11 +18,12 @@ use crate::library::Item;
 use crate::settings::Settings;
 use clairlune_scene::{APP_NAME, Theme};
 use egui::ViewportId;
+use egui_winit::accesskit_winit;
 use std::path::Path;
 use std::sync::Arc;
 use view::{Status, UiAction, ViewState};
 use winit::event::WindowEvent;
-use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
 /// Which window this is.
@@ -34,10 +36,10 @@ pub enum Kind {
     Ascii,
 }
 
-/// Remembered logical inner size and physical outer position of a window.
+/// A window's place (see [`place`]) and its size inside, in points.
 #[derive(Clone, Copy, Debug)]
 pub struct WindowBounds {
-    pub pos: Option<(i32, i32)>,
+    pub pos: Option<(f64, f64)>,
     pub size: (f64, f64),
 }
 
@@ -88,6 +90,14 @@ pub struct UiWindow {
     archive: archive_view::ArchiveState,
     ascii: ascii_view::AsciiState,
     window: Arc<Window>,
+    /// Its size and scale when it was last drawn.
+    drawn: (winit::dpi::PhysicalSize<u32>, f64),
+    /// How much bigger or smaller everything was made with the keys.
+    zoom: f32,
+    /// Maximized while the screens changed: `fit_screen` when it no longer is.
+    unfit: bool,
+    /// Where the pointer last was in it.
+    pointer: Option<winit::dpi::PhysicalPosition<f64>>,
     state: egui_winit::State,
     painter: egui_wgpu::winit::Painter,
     view: ViewState,
@@ -154,40 +164,53 @@ fn context(theme: Theme) -> egui::Context {
     ctx.set_fonts(style::fonts());
     style::apply(&ctx, theme);
     // `zoom_keys` does it, knowing how much room there is.
-    ctx.options_mut(|o| o.zoom_with_keyboard = false);
+    ctx.options_mut(|o| {
+        o.zoom_with_keyboard = false;
+        // A button held for long still counts when it's let go, as everywhere
+        // else. egui goes by the frames, so a slow one lost quick clicks too.
+        o.input_options.max_click_duration = f64::INFINITY;
+    });
     ctx
 }
 
-/// How far a window this big can be zoomed in: past that, controls would be
-/// off its edge, so one made smaller is zoomed out to it. `size` is the
-/// window's, in points before any zoom.
-fn zoom_room(ctx: &egui::Context, kind: Kind, size: egui::Vec2) -> f32 {
+/// Zooms a window this big (in points before any zoom) as asked for, but never
+/// past what its controls fit in, which it returns. That's less than 1 where
+/// a screen is too small for the window's least size.
+fn zoom_to_fit(ctx: &egui::Context, kind: Kind, size: egui::Vec2, zoom: f32) -> f32 {
     let (w, h) = least_size(kind);
-    let room = (size.x / w as f32).min(size.y / h as f32).max(1.0);
-    if ctx.zoom_factor() > room {
-        ctx.set_zoom_factor(room);
+    let room = (size.x / w as f32).min(size.y / h as f32);
+    // (A window at its least size may be rounded down.)
+    let room = if room > 0.99 { room.max(1.0) } else { room };
+    let to = zoom.min(room).max(0.3);
+    if ctx.zoom_factor() != to {
+        ctx.options_mut(|o| o.zoom_factor = to);
     }
     room
 }
 
 /// Cmd/Ctrl with +, - and 0 make everything bigger, smaller, and as it was.
-fn zoom_keys(ctx: &egui::Context, room: f32) {
+fn zoom_keys(ctx: &egui::Context, zoom: &mut f32, room: f32) {
     use egui::gui_zoom::kb_shortcuts::{ZOOM_IN, ZOOM_IN_SECONDARY, ZOOM_OUT, ZOOM_RESET};
-    let now = ctx.zoom_factor();
+    let now = zoom.min(room);
+    let step = |by: f32| ((now + by) * 10.0).round() / 10.0;
     let to = ctx.input_mut(|i| {
         if i.consume_shortcut(&ZOOM_RESET) {
             1.0
         } else if i.consume_shortcut(&ZOOM_IN) || i.consume_shortcut(&ZOOM_IN_SECONDARY) {
-            ((now + 0.1) * 10.0).round() / 10.0
+            if now < room {
+                step(0.1).min(room)
+            } else {
+                *zoom
+            }
         } else if i.consume_shortcut(&ZOOM_OUT) {
-            ((now - 0.1) * 10.0).round() / 10.0
+            step(-0.1).max(0.5)
         } else {
-            now
+            *zoom
         }
     });
-    let to = to.clamp(0.5, room);
-    if to != now {
-        ctx.set_zoom_factor(to);
+    if to != *zoom {
+        *zoom = to;
+        ctx.request_repaint();
     }
 }
 
@@ -198,41 +221,30 @@ pub enum Outcome {
 }
 
 impl UiWindow {
-    pub fn open(
+    pub fn open<T: From<accesskit_winit::Event> + Send + 'static>(
         event_loop: &ActiveEventLoop,
         kind: Kind,
         theme: Theme,
         section: view::Section,
         saved: Option<WindowBounds>,
+        proxy: EventLoopProxy<T>,
     ) -> Result<UiWindow, String> {
         let min = least_size(kind);
         let (title, default_w, default_h): (String, f64, f64) = match kind {
-            Kind::Settings => (
-                format!("{APP_NAME} Settings: {}", section.name()),
-                min.0.max(1000.0),
-                720.0,
-            ),
+            Kind::Settings => (settings_title(section), min.0.max(1000.0), 720.0),
             Kind::Library => (format!("{APP_NAME} Library"), 980.0, 660.0),
             Kind::Archive => (format!("{APP_NAME} Archive"), 980.0, 660.0),
             Kind::Timeline => (format!("{APP_NAME} Timeline"), 1280.0, 720.0),
             Kind::Ascii => (format!("{APP_NAME} Image to ASCII"), 1220.0, 760.0),
         };
-        let (want_w, want_h) = saved.map_or((default_w, default_h), |b| {
-            (b.size.0.max(min.0), b.size.1.max(min.1))
-        });
-        // Fit comfortably inside smaller / high-DPI displays (e.g. 1080p at 150%
-        // scale = 1280x720 logical) so bottom action bars never spawn off-screen.
-        let (w, h) = if let Some(mon) = event_loop
-            .primary_monitor()
-            .or_else(|| event_loop.available_monitors().next())
-        {
-            let logical = mon.size().to_logical::<f64>(mon.scale_factor());
-            let max_w = (logical.width - 40.0).max(min.0);
-            let max_h = (logical.height - 76.0).max(min.1);
-            (want_w.min(max_w), want_h.min(max_h))
-        } else {
-            (want_w, want_h)
+        let screens = place::screens(event_loop);
+        let min = place::least(saved, min, &screens);
+        // (Settings draws its own.)
+        let frame = match kind {
+            Kind::Settings => (0.0, 0.0),
+            _ => place::FRAME,
         };
+        let ((w, h), at) = place::place(saved, (default_w, default_h), min, frame, &screens);
         let mut attrs = Window::default_attributes()
             .with_title(title)
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
@@ -246,24 +258,18 @@ impl UiWindow {
                 Theme::Dark => winit::window::Theme::Dark,
             }))
             .with_visible(false);
-        if let Some((px, py)) = saved.and_then(|b| b.pos) {
-            let on_a_monitor = event_loop.available_monitors().any(|m| {
-                let p = m.position();
-                let s = m.size();
-                px + 120 > p.x
-                    && px < p.x + s.width as i32 - 80
-                    && py >= p.y - 16
-                    && py < p.y + s.height as i32 - 80
-            });
-            if on_a_monitor {
-                attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(px, py));
-            }
+        if let Some(at) = at {
+            attrs = attrs.with_position(place::to_winit(at));
         }
         if kind == Kind::Settings {
             attrs = attrs.with_enabled_buttons(winit::window::WindowButtons::CLOSE);
             attrs = glass_frame(attrs);
         }
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| e.to_string())?);
+        match at {
+            None => place::tuck_in(&window),
+            Some(at) => place::keep_at(&window, at),
+        }
         let ctx = context(theme);
         let mut config = egui_wgpu::WgpuConfiguration::default();
         if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
@@ -305,7 +311,7 @@ impl UiWindow {
         ));
         pollster::block_on(painter.set_window(ViewportId::ROOT, Some(window.clone())))
             .map_err(|e| e.to_string())?;
-        let state = egui_winit::State::new(
+        let mut state = egui_winit::State::new(
             ctx,
             ViewportId::ROOT,
             &window,
@@ -313,7 +319,12 @@ impl UiWindow {
             window.theme(),
             painter.max_texture_side(),
         );
+        // For screen readers. (Before the window shows, or Windows won't have it.)
+        state.init_accesskit(event_loop, &window, proxy);
         window.set_visible(true);
+        if let Some(at) = at {
+            place::keep_at(&window, at);
+        }
         window.focus_window();
         Ok(UiWindow {
             kind,
@@ -321,6 +332,10 @@ impl UiWindow {
             timeline: timeline_view::TimelineState::default(),
             archive: archive_view::ArchiveState::default(),
             ascii: ascii_view::AsciiState::default(),
+            drawn: (window.inner_size(), window.scale_factor()),
+            zoom: 1.0,
+            unfit: false,
+            pointer: None,
             window,
             state,
             painter,
@@ -441,6 +456,7 @@ impl UiWindow {
 
     pub fn set_section(&mut self, section: view::Section) {
         self.view.section = section;
+        self.window.set_title(&settings_title(section));
         self.window.request_redraw();
     }
 
@@ -471,7 +487,36 @@ impl UiWindow {
         self.window.focus_window();
     }
 
-    /// Logical inner size and physical outer position, unless minimized/maximized.
+    /// Lets it be as small as a screen that's smaller than its least size.
+    fn least_here(&self) -> Option<((f64, f64), place::Screen)> {
+        let screen = place::screen_of(&self.window)?;
+        let least = place::least_on(least_size(self.kind), &screen);
+        let to = winit::dpi::LogicalSize::new(least.0, least.1);
+        self.window.set_min_inner_size(Some(to));
+        Some((least, screen))
+    }
+
+    /// The screens changed: it's never bigger than the one it's on. (Later,
+    /// if it's maximized or minimized: this would restore it.)
+    pub fn fit_screen(&mut self) {
+        self.unfit = self.window.is_minimized() == Some(true) || self.window.is_maximized();
+        if self.unfit {
+            return;
+        }
+        let Some((least, screen)) = self.least_here() else {
+            return;
+        };
+        let now = self.window.inner_size();
+        let now = now.to_logical::<f64>(self.window.scale_factor());
+        let (w, h) = place::fits((now.width, now.height), least, &screen);
+        if w < now.width || h < now.height {
+            let to = winit::dpi::LogicalSize::new(w, h);
+            let _ = self.window.request_inner_size(to);
+            place::tuck_in(&self.window);
+        }
+    }
+
+    /// Its place and size, unless minimized or maximized.
     pub fn bounds(&self) -> Option<WindowBounds> {
         if self.window.is_minimized() == Some(true) || self.window.is_maximized() {
             return None;
@@ -483,9 +528,8 @@ impl UiWindow {
         if logical.width < 100.0 || logical.height < 100.0 {
             return None;
         }
-        let pos = self.window.outer_position().ok().map(|p| (p.x, p.y));
         Some(WindowBounds {
-            pos,
+            pos: place::position(&self.window),
             size: (logical.width, logical.height),
         })
     }
@@ -507,6 +551,20 @@ impl UiWindow {
     }
 
     pub fn request_redraw(&self) {
+        self.window.request_redraw();
+    }
+
+    /// A screen reader (or another assistive tool) started or stopped
+    /// reading the window, or acts for the user.
+    pub fn on_accessibility(&mut self, event: accesskit_winit::WindowEvent) {
+        use accesskit_winit::WindowEvent;
+        match event {
+            WindowEvent::InitialTreeRequested => self.state.egui_ctx().enable_accesskit(),
+            WindowEvent::ActionRequested(request) => {
+                self.state.on_accesskit_action_request(request);
+            }
+            WindowEvent::AccessibilityDeactivated => self.state.egui_ctx().disable_accesskit(),
+        }
         self.window.request_redraw();
     }
 
@@ -550,6 +608,38 @@ impl UiWindow {
                 ) {
                     self.painter.on_window_resized(ViewportId::ROOT, w, h);
                 }
+                if self.unfit {
+                    self.fit_screen();
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => self.pointer = Some(*position),
+            // Back where it left (a dialog over it closed): winit says it's in,
+            // but not where on Windows, and egui drops a click from nowhere.
+            WindowEvent::CursorEntered { device_id } if cfg!(windows) => {
+                if let Some(position) = self.pointer {
+                    let back = WindowEvent::CursorMoved {
+                        device_id: *device_id,
+                        position,
+                    };
+                    let _ = self.state.on_window_event(&self.window, &back);
+                }
+            }
+            WindowEvent::ScaleFactorChanged {
+                scale_factor,
+                inner_size_writer,
+            } => {
+                let (now, (before, was)) = (self.window.inner_size(), self.drawn);
+                let done = place::already_scaled(before.into(), was, now.into(), *scale_factor);
+                let points = now.to_logical::<f64>(if done { *scale_factor } else { was });
+                if self.window.is_maximized() {
+                    self.unfit = true;
+                } else if let Some((least, screen)) = self.least_here() {
+                    let (w, h) = place::fits((points.width, points.height), least, &screen);
+                    if done || w < points.width || h < points.height {
+                        let to = winit::dpi::LogicalSize::new(w, h).to_physical(*scale_factor);
+                        let _ = inner_size_writer.clone().request_inner_size(to);
+                    }
+                }
             }
             WindowEvent::RedrawRequested => {
                 return if self.paint(model, actions) {
@@ -569,6 +659,11 @@ impl UiWindow {
 
     /// Paints a frame; true when the window's own close button was pressed.
     fn paint(&mut self, model: &mut Model, actions: &mut Vec<UiAction>) -> bool {
+        let ctx = self.state.egui_ctx().clone();
+        self.drawn = (self.window.inner_size(), self.window.scale_factor());
+        let size = self.drawn.0.to_logical::<f32>(self.drawn.1);
+        let size = egui::vec2(size.width, size.height);
+        let room = zoom_to_fit(&ctx, self.kind, size, self.zoom);
         #[allow(unused_mut)]
         let mut input = self.state.take_egui_input(&self.window);
         #[cfg(feature = "fake-users")]
@@ -579,12 +674,7 @@ impl UiWindow {
                 self.window.request_redraw();
             }
         }
-        let ctx = self.state.egui_ctx().clone();
-        let size = self
-            .window
-            .inner_size()
-            .to_logical::<f32>(self.window.scale_factor());
-        let room = zoom_room(&ctx, self.kind, egui::vec2(size.width, size.height));
+        let zoom = &mut self.zoom;
         let shown = self.view.section;
         let theme = self.theme;
         let kind = self.kind;
@@ -594,7 +684,7 @@ impl UiWindow {
         let archive = &mut self.archive;
         let ascii = &mut self.ascii;
         let mut full = ctx.run_ui(input, |ui| {
-            zoom_keys(ui.ctx(), room);
+            zoom_keys(ui.ctx(), zoom, room);
             match kind {
                 Kind::Settings => {
                     view::show(ui, theme, view, model.settings, model.status, actions);
@@ -640,10 +730,7 @@ impl UiWindow {
         }
         if kind == Kind::Settings && self.view.section != shown {
             // The title names the page (macOS HIG; harmless elsewhere).
-            self.window.set_title(&format!(
-                "{APP_NAME} Settings: {}",
-                self.view.section.name()
-            ));
+            self.window.set_title(&settings_title(self.view.section));
         }
         self.state
             .handle_platform_output(&self.window, std::mem::take(&mut full.platform_output));
@@ -698,6 +785,10 @@ impl UiWindow {
         }
         close
     }
+}
+
+fn settings_title(section: view::Section) -> String {
+    format!("{APP_NAME} Settings: {}", section.name())
 }
 
 /// Settings' window as glass: on Windows without the system's frame (the
@@ -767,4 +858,41 @@ pub fn decode_png_rgba(bytes: &[u8]) -> Option<([usize; 2], Vec<u8>)> {
         png::ColorType::Indexed => return None,
     };
     Some(([info.width as usize, info.height as usize], rgba))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_button_held_for_long_is_still_clicked() {
+        let ctx = context(Theme::Dark);
+        let mut at = egui::Pos2::ZERO;
+        let mut clicked = false;
+        let mut frame = |time: f64, down: Option<bool>| {
+            let mut events = vec![egui::Event::PointerMoved(at)];
+            events.extend(down.map(|pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            }));
+            let input = egui::RawInput {
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let button = ui.button("Save");
+                at = button.rect.center();
+                clicked |= button.clicked();
+            });
+            out.textures_delta.clear();
+        };
+        frame(0.0, None);
+        frame(0.1, None);
+        frame(0.2, Some(true));
+        frame(3.0, Some(false));
+        assert!(clicked);
+    }
 }

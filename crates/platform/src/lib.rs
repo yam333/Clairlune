@@ -321,6 +321,13 @@ pub fn refresh_icons() {
     windows::refresh_icons();
 }
 
+/// Lets the app bring a window forward, also when Windows wouldn't have it
+/// (right after Explorer restarted). Call it just before.
+pub fn earn_front() {
+    #[cfg(windows)]
+    windows::earn_front();
+}
+
 /// Draws pop-up menus (the tray's) dark or light, or as apps are (`None`).
 /// Windows only; macOS menus follow the system by themselves.
 pub fn set_menu_theme(dark: Option<bool>) {

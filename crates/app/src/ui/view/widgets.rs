@@ -456,18 +456,19 @@ pub(crate) fn status_note(
         .filter(|(for_note, _)| for_note == note)
         .map(|(_, p)| p);
     if wrap_small {
-        ui.label(RichText::new(note).small().color(c(t.text_secondary)));
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        let mut job = egui::text::LayoutJob::simple(
+            note.to_string(),
+            font,
+            c(t.text_secondary),
+            ui.available_width(),
+        );
+        // Three lines with the link: the sections are above it.
+        job.wrap.max_rows = if saved_path.is_some() { 2 } else { 3 };
+        ui.label(job).on_hover_text(note);
         if let Some(path) = saved_path {
-            let link = ui
-                .add(
-                    egui::Label::new(
-                        RichText::new("Show in folder")
-                            .small()
-                            .color(c(t.accent_text)),
-                    )
-                    .sense(Sense::click()),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand)
+            let text = RichText::new("Show in folder").small();
+            let link = text_link(ui, text.color(c(t.accent_text)))
                 .on_hover_text(path.display().to_string());
             if link.clicked() {
                 actions.push(UiAction::RevealPath(path.clone()));
@@ -478,19 +479,23 @@ pub(crate) fn status_note(
             ui.add(egui::Label::new(RichText::new(note).color(c(t.text_secondary))).truncate())
                 .on_hover_text(note);
             if let Some(path) = saved_path {
-                let link = ui
-                    .add(
-                        egui::Label::new(RichText::new("Show in folder").color(c(t.accent_text)))
-                            .sense(Sense::click()),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(path.display().to_string());
+                let text = RichText::new("Show in folder").color(c(t.accent_text));
+                let link = text_link(ui, text).on_hover_text(path.display().to_string());
                 if link.clicked() {
                     actions.push(UiAction::RevealPath(path.clone()));
                 }
             }
         });
     }
+}
+
+/// Text to click, which a screen reader calls a link. (In one piece: each
+/// line of a wrapped one would be a stop of its own.)
+pub(crate) fn text_link(ui: &mut Ui, text: RichText) -> egui::Response {
+    let name = text.text().to_string();
+    let resp = ui.add(egui::Label::new(text).sense(Sense::click()).extend());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &name));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub(crate) fn hairline(ui: &mut Ui, color: crate::tokens::Rgb) {
@@ -520,6 +525,7 @@ pub(crate) const CLOCK_W: f32 = 76.0;
 pub(crate) fn settled_text(
     ui: &mut Ui,
     name: &str,
+    label: &str,
     value: &mut String,
     hint: &str,
     width: f32,
@@ -529,12 +535,14 @@ pub(crate) fn settled_text(
     let mut text = ui
         .data(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| value.clone());
-    let r = ui.add(
-        egui::TextEdit::singleline(&mut text)
-            .id(id.with("edit"))
-            .hint_text(hint)
-            .desired_width(width),
-    );
+    let r = ui
+        .add(
+            egui::TextEdit::singleline(&mut text)
+                .id(id.with("edit"))
+                .hint_text(hint)
+                .desired_width(width),
+        )
+        .accessible_name(label);
     if r.lost_focus() && valid(&text) {
         value.clone_from(&text);
         ui.data_mut(|d| d.remove::<String>(id));
@@ -554,8 +562,18 @@ pub(crate) fn row(
 ) {
     let t = colors(theme);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(name).font(style::body_medium()));
-        ui.with_layout(Layout::right_to_left(Align::Center), control);
+        let label = ui.label(RichText::new(name).font(style::body_medium())).id;
+        // To a screen reader the row is a group by that name (one of several
+        // "Open", a choice of "Light"), and a list or field in it has it too.
+        ui.label_inputs_by(label, |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.ctx().accesskit_node_builder(ui.unique_id(), |n| {
+                    n.set_role(egui::accesskit::Role::Group);
+                    n.push_labelled_by(label.accesskit_id());
+                });
+                control(ui);
+            });
+        });
     });
     // A setting that says it all in its name has no line under it.
     if !description.is_empty() {
@@ -826,16 +844,8 @@ pub(crate) fn filter_chips(
 
 /// "All", a link turning everything back on; true when clicked.
 pub(crate) fn all_link(ui: &mut Ui) -> bool {
-    let link = ui.add(
-        egui::Label::new(
-            RichText::new("All")
-                .color(ui.visuals().hyperlink_color)
-                .font(style::body()),
-        )
-        .sense(egui::Sense::click()),
-    );
-    link.on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
+    let text = RichText::new("All").font(style::body());
+    text_link(ui, text.color(ui.visuals().hyperlink_color)).clicked()
 }
 
 /// A filter list from the items' on/off states: empty when all are on.

@@ -144,6 +144,18 @@ impl Tray {
         #[cfg(not(target_os = "macos"))]
         let builder = builder.with_icon(mark()?);
         let tray = builder.build().map_err(|e| e.to_string())?;
+        #[cfg(target_os = "macos")]
+        if let Some(item) = tray.ns_status_item() {
+            use tray_icon::menu::ContextMenu;
+            // SAFETY: muda's own NSMenu, which `Tray` keeps.
+            unsafe {
+                clairlune_live::menu_bar::attach_menu(
+                    &item,
+                    menu.ns_menu(),
+                    clairlune_scene::APP_NAME,
+                );
+            }
+        }
         Ok(Tray {
             _icon: tray,
             menu,
@@ -295,11 +307,12 @@ impl Tray {
         let _ = self._icon.set_tooltip(Some(text));
     }
 
-    /// Grey out the generating actions while a job runs.
-    pub fn set_busy(&self, busy: bool) {
+    /// Grey out the generating actions while a job runs, and Previous when
+    /// there's nothing to go back to.
+    pub fn set_busy(&self, busy: bool, at_oldest: bool) {
         self.new.set_enabled(!busy);
         self.on_monitor.set_enabled(!busy);
-        self.previous.set_enabled(!busy);
+        self.previous.set_enabled(!busy && !at_oldest);
     }
 }
 

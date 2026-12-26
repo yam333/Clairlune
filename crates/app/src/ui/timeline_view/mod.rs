@@ -344,6 +344,7 @@ fn sidebar(ui: &mut Ui, look: &Look, st: &mut TimelineState) {
         let hot = ui.rect_contains_pointer(rect);
         random_tile(ui.painter(), look.theme, rect, hot);
     });
+    named_tile(&random.response, "Random scene");
     let _ = random.response.on_hover_text("Random scene");
     ui.add_space(space::S3);
     hairline(ui, t.hairline);
@@ -356,7 +357,7 @@ fn sidebar(ui: &mut Ui, look: &Look, st: &mut TimelineState) {
             let _ = resp.on_hover_text("Wallpapers you save to the library show up here");
         }
         for item in look.items {
-            ui.dnd_drag_source(
+            let tile = ui.dnd_drag_source(
                 Id::unique(("tl-drag", &item.id)),
                 Payload::Item(item.id.clone()),
                 |ui| {
@@ -379,9 +380,14 @@ fn sidebar(ui: &mut Ui, look: &Look, st: &mut TimelineState) {
                     ui.label(RichText::new(&item.name).font(style::body_medium()));
                 },
             );
+            named_tile(&tile.response, &item.name);
             ui.add_space(space::S3);
         }
     });
+}
+
+fn named_tile(resp: &egui::Response, name: &str) {
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
 }
 
 fn header(

@@ -27,6 +27,10 @@ Wallpapers
   are.
 - Live's line in Settings shows the new frame rate right away and goes away
   after Restore my wallpaper.
+- Windows: wallpapers keep changing after Explorer restarted. Every change
+  used to fail until Clairlune was restarted too, and a monitor could go back
+  to an older picture.
+- The timeline follows a clock that was put back.
 
 Windows
 
@@ -38,6 +42,28 @@ Windows
 - Pictures and letters can't go missing in a window that was hidden, and
   memory they used is given back.
 - Rotation says "a new scene only on demand" when that is what it does.
+- A window opens where all of it shows, clear of the taskbar, on the monitor
+  it was on and at the size it had there, also when that monitor is smaller
+  now.
+- On a small or strongly scaled screen a window fits, and what's in it gets
+  smaller. The buttons on the right used to end up off the screen.
+- A button that is held down for longer, or clicked while the computer is busy,
+  still counts.
+- A long message in Settings no longer covers the names of the pages.
+- Previous wallpaper is grey when there is nothing to go back to.
+- Narrator and VoiceOver can read and use every window, and every field, list
+  and link has a name. Enter centres a spread scene on a monitor.
+- macOS: the menu bar menu opens with the keyboard and VoiceOver too.
+- macOS: installed with cargo, Clairlune is a menu bar app like the
+  downloaded one, without a Dock icon.
+- Windows: a window dragged to a monitor with another scale keeps its size. It
+  used to grow or shrink too much.
+- Windows: a click right after a file picker closed counts, also when the mouse
+  hasn't moved.
+- Windows: the tray menu closes with Escape or a click elsewhere, also right
+  after Explorer restarted.
+- Dragging Settings by its title bar never stretches it instead.
+- Settings' title names the page the tray menu opened.
 
 Files
 
@@ -50,8 +76,12 @@ Files
   used to delete the original.
 - Saved PNGs, GIFs and text are written whole or not at all, so a full disk
   never costs the file that was there.
+- Windows: a file name that ends with a slash is an error on the command line,
+  as on the other systems.
 - Image to ASCII turns phone photos the right way up and opens pictures that
   have another type's ending.
+- Saving a wallpaper again in the other theme, or unsigned, keeps the image
+  saved before.
 - The diagnostics file leaves out the location typed in for sunset times.
 - Updates are checked again after the computer's clock was wrong.
 

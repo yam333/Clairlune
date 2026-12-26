@@ -365,6 +365,9 @@ fn canvas_pane(
 
     let avail = ui.available_size();
     let (frame_rect, canvas_resp) = ui.allocate_exact_size(avail, Sense::click());
+    canvas_resp.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, true, st.zoom_1to1, "Actual size")
+    });
     if canvas_resp
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(if st.zoom_1to1 {
@@ -508,7 +511,9 @@ fn inspector(ui: &mut Ui, theme: Theme, eff_theme: Theme, st: &mut AsciiState) {
             ] {
                 ui.selectable_value(&mut st.config.row_density, d, density_label(d));
             }
-        });
+        })
+        .response
+        .accessible_name("Line spacing");
     ui.add_space(space::S2);
 
     field_row(ui, theme, "Characters", "");
@@ -519,7 +524,9 @@ fn inspector(ui: &mut Ui, theme: Theme, eff_theme: Theme, st: &mut AsciiState) {
             for preset in RampPreset::ALL {
                 ui.selectable_value(&mut st.config.ramp, preset, preset.label());
             }
-        });
+        })
+        .response
+        .accessible_name("Characters");
     if st.config.ramp == RampPreset::Custom {
         ui.add_space(space::S1);
         let edit_w = (ui.available_width() - 16.0).max(80.0);
@@ -529,7 +536,8 @@ fn inspector(ui: &mut Ui, theme: Theme, eff_theme: Theme, st: &mut AsciiState) {
                 .char_limit(128)
                 .desired_width(edit_w)
                 .hint_text("@%#*+=-:. "),
-        );
+        )
+        .accessible_name("Your own characters");
         caption(
             ui,
             theme,
@@ -645,7 +653,9 @@ fn inspector(ui: &mut Ui, theme: Theme, eff_theme: Theme, st: &mut AsciiState) {
                     for (id, label, _) in PALETTES {
                         ui.selectable_value(pal_id, id.to_string(), label);
                     }
-                });
+                })
+                .response
+                .accessible_name("Palette");
             ui.add_space(space::S2);
             let mut th = eff_theme;
             ui.horizontal(|ui| {
@@ -713,7 +723,9 @@ fn inspector(ui: &mut Ui, theme: Theme, eff_theme: Theme, st: &mut AsciiState) {
             for (id, label) in STUDIO_WEATHER {
                 ui.selectable_value(&mut st.config.weather, id.to_string(), label);
             }
-        });
+        })
+        .response
+        .accessible_name("Weather");
     ui.add_space(space::S3);
 
     field_row(ui, theme, "Screen fit", "");

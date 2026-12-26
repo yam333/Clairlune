@@ -115,10 +115,14 @@ impl App {
         self.show_busy();
     }
 
-    fn show_busy(&mut self) {
+    /// Shows what can be asked for now, in the menu and the windows.
+    pub(crate) fn show_busy(&mut self) {
         self.busy = self.queue.busy();
+        if !self.busy {
+            self.status.at_oldest = self.earlier().is_none();
+        }
         if let Some(t) = &self.tray {
-            t.set_busy(self.busy);
+            t.set_busy(self.busy, self.status.at_oldest);
         }
     }
 

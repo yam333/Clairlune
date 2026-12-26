@@ -23,12 +23,14 @@ use objc2::rc::Retained;
 use objc2::runtime::{NSObjectProtocol, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSAppearanceCustomization, NSBackingStoreType, NSColor, NSScreen, NSStatusItem, NSView,
+    NSAppearanceCustomization, NSBackingStoreType, NSColor, NSMenu, NSScreen, NSStatusItem, NSView,
     NSWindow, NSWindowStyleMask,
 };
 use objc2_core_foundation::CFRetained;
 use objc2_core_graphics::{CGColor, CGEventSource, CGEventSourceStateID, CGEventType};
-use objc2_foundation::{NSActivityOptions, NSPoint, NSProcessInfo, NSRect, NSSize, ns_string};
+use objc2_foundation::{
+    NSActivityOptions, NSPoint, NSProcessInfo, NSRect, NSSize, NSString, ns_string,
+};
 use objc2_quartz_core::{CALayer, CATransaction};
 use std::time::{Duration, Instant};
 
@@ -139,6 +141,31 @@ pub fn is_dark(item: &NSStatusItem) -> Option<bool> {
             .to_string()
             .contains("Dark"),
     )
+}
+
+/// Gives the menu bar icon its menu and its name the system's way, so
+/// VoiceOver and the keyboard open it too. (tray-icon lays a view over the
+/// icon that knows only the mouse. It goes.)
+///
+/// # Safety
+/// `menu` is an `NSMenu`, or null.
+pub unsafe fn attach_menu(item: &NSStatusItem, menu: *mut std::ffi::c_void, name: &str) {
+    let Some(button) = MainThreadMarker::new().and_then(|mtm| item.button(mtm)) else {
+        return;
+    };
+    // SAFETY: the caller's word.
+    let Some(menu) = (unsafe { Retained::retain(menu.cast::<NSMenu>()) }) else {
+        return;
+    };
+    for view in button.subviews() {
+        if view.class().name().to_string_lossy().contains("TrayTarget") {
+            view.removeFromSuperview();
+        }
+    }
+    item.setMenu(Some(&menu));
+    let name = NSString::from_str(name);
+    // SAFETY: every NSView has this setter (NSAccessibility).
+    let _: () = unsafe { msg_send![&*button, setAccessibilityLabel: &*name] };
 }
 
 impl MenuBars {

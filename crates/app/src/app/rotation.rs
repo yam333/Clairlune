@@ -145,6 +145,21 @@ impl App {
         }
     }
 
+    /// What Previous goes back to: the archive entry before the current one,
+    /// or from a library item the newest one.
+    pub(crate) fn earlier(&self) -> Option<archive::Entry> {
+        let archive = self.archive()?;
+        let current = self
+            .current
+            .as_ref()
+            .filter(|p| p.starts_with(archive.dir()))
+            .and_then(|p| p.file_name());
+        match current {
+            Some(n) => archive.before(&n.to_string_lossy()),
+            None => archive.latest(),
+        }
+    }
+
     /// Re-applies saved scenes: the previous archive entry, or what's on
     /// screen again (for a theme change).
     pub(crate) fn reapply(&mut self, previous: bool) {
@@ -152,19 +167,7 @@ impl App {
             return;
         };
         let (dir, theme, buddy) = if previous {
-            // The archive entry before the current one; from a library item,
-            // the newest archive entry.
-            let current_name = self
-                .current
-                .as_ref()
-                .filter(|p| p.starts_with(archive.dir()))
-                .and_then(|p| p.file_name())
-                .map(|n| n.to_string_lossy().into_owned());
-            let entry = match current_name {
-                Some(n) => archive.before(&n),
-                None => archive.latest(),
-            };
-            let Some(entry) = entry else {
+            let Some(entry) = self.earlier() else {
                 return;
             };
             let entry_dir = archive.dir().join(entry.name);
@@ -292,11 +295,13 @@ impl App {
                 return;
             }
         }
-        // The next slot is already on its way.
-        if self.timeline_since.is_some_and(|s| s > now) {
+        if self.timeline_since.is_some_and(|s| on_its_way(s, now)) {
             return;
         }
         if let Some(until) = self.manual_until {
+            // At most until the next slot by the clock as it is now.
+            let until = until.min(active.next);
+            self.manual_until = Some(until);
             if now < until {
                 return;
             }
@@ -503,6 +508,14 @@ impl App {
     }
 }
 
+/// The slot that starts at `since` was made ahead of time and shows in a
+/// moment. (Further ahead, the clock was put back after it was shown.)
+fn on_its_way(since: jiff::Timestamp, now: jiff::Timestamp) -> bool {
+    let ahead = since.duration_since(now);
+    // A clock set right by a few seconds doesn't bring the old slot back.
+    ahead > jiff::SignedDuration::ZERO && ahead <= jiff::SignedDuration::from_mins(2)
+}
+
 /// Applies a timeline slot's content and appearance overrides to `base`,
 /// narrowing per-monitor content choices too when the slot names landscapes,
 /// activities or weather.
@@ -547,6 +560,14 @@ fn slot_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clock_put_back_isnt_a_slot_on_its_way() {
+        let now: jiff::Timestamp = "2026-12-26T11:20:00Z".parse().unwrap();
+        let ahead = |secs| on_its_way(now + jiff::SignedDuration::from_secs(secs), now);
+        assert!(ahead(1) && ahead(4) && ahead(60));
+        assert!(!ahead(0) && !ahead(-60) && !ahead(20 * 60));
+    }
 
     #[test]
     fn slot_settings_narrow_per_monitor_choices_and_apply_overrides() {

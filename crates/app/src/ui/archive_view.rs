@@ -181,7 +181,8 @@ pub fn show(
                             egui::TextEdit::singleline(&mut st.query)
                                 .desired_width(180.0)
                                 .hint_text("Search scene or seed"),
-                        );
+                        )
+                        .accessible_name("Search");
                     }
                 });
             });

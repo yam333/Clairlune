@@ -98,11 +98,19 @@ enum AppEvent {
     FolderPicked(Option<PathBuf>),
     /// The image file picked for Image to ASCII (`None`: closed).
     AsciiImagePicked(Option<PathBuf>),
+    /// A screen reader reads one of the windows, or acts in it.
+    Accessibility(egui_winit::accesskit_winit::Event),
     /// The live metronome: a frame may be due. It arrives even while one
     /// of the app's windows is dragged or resized (Windows runs its own
     /// message loop then, and winit's timers stop; user events still come).
     #[cfg(windows)]
     LiveFrame,
+}
+
+impl From<egui_winit::accesskit_winit::Event> for AppEvent {
+    fn from(e: egui_winit::accesskit_winit::Event) -> AppEvent {
+        AppEvent::Accessibility(e)
+    }
 }
 
 /// Installing an update, step by step (from its thread).
@@ -590,7 +598,15 @@ fn main() {
             .spawn(clairlune_platform::refresh_icons);
     }
 
-    let event_loop = match EventLoop::<AppEvent>::with_user_event().build() {
+    let mut event_loop = EventLoop::<AppEvent>::with_user_event();
+    // A menu bar app outside its bundle too (`cargo install`), where nothing
+    // else says so and it would get a Dock icon.
+    #[cfg(target_os = "macos")]
+    {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        event_loop.with_activation_policy(ActivationPolicy::Accessory);
+    }
+    let event_loop = match event_loop.build() {
         Ok(l) => l,
         Err(e) => {
             tracing::error!(target: "clairlune", error = %e, "no event loop");
@@ -603,16 +619,26 @@ fn main() {
         tray_icon::menu::MenuEvent::set_event_handler(Some(move |e| {
             let _ = p.send_event(AppEvent::Menu(e));
         }));
-        // Double-clicking the tray icon opens the app (Windows; the menu is
-        // on a right click).
         let p = proxy.clone();
         tray_icon::TrayIconEvent::set_event_handler(Some(move |e| {
-            if let tray_icon::TrayIconEvent::DoubleClick {
-                button: tray_icon::MouseButton::Left,
-                ..
-            } = e
-            {
-                let _ = p.send_event(AppEvent::OpenSettings);
+            use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+            match e {
+                // Double-clicking the tray icon opens the app (Windows; the
+                // menu is on a right click).
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => {
+                    let _ = p.send_event(AppEvent::OpenSettings);
+                }
+                // The menu opens next. Without the front it would stay open,
+                // whatever is clicked or pressed.
+                TrayIconEvent::Click {
+                    button: MouseButton::Right,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => clairlune_platform::earn_front(),
+                _ => {}
             }
         }));
     }

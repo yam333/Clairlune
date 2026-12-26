@@ -1572,6 +1572,21 @@ fn file_stem(dir: &Path) -> String {
         .unwrap_or_else(|| "clairlune".into())
 }
 
+/// Where a saved image goes: under its wallpaper's name, or beside the one
+/// saved from it earlier when that looks different (the other theme, without
+/// Clawd, unsigned). The same image again is the same file.
+fn free_place(dest: &Path, stem: &str, ext: &str, bytes: &[u8]) -> PathBuf {
+    let first = dest.join(format!("{stem}.{ext}"));
+    let free = |p: &PathBuf| match std::fs::read(p) {
+        Ok(there) => there == bytes,
+        Err(_) => !p.exists(),
+    };
+    std::iter::once(first.clone())
+        .chain((2..100).map(|n| dest.join(format!("{stem}-{n}.{ext}"))))
+        .find(free)
+        .unwrap_or(first)
+}
+
 /// Exports a saved scene (primary monitor) as a 6 s looping GIF, played from
 /// its frozen package, so it matches what was on screen.
 fn export_gif(
@@ -1591,19 +1606,19 @@ fn export_gif(
         pkg.themes()[0]
     };
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    let out = dest.join(format!("{}.gif", file_stem(&dir)));
-    let stats = clairlune_render::write_whole(&out, |file| {
-        clairlune_render::encode_package_gif(
-            &pkg,
-            theme,
-            buddy,
-            6000,
-            clairlune_render::Smoothness::Balanced,
-            sign.then_some(clairlune_render::SIGNATURE),
-            file,
-        )
-    })
+    let mut gif = Vec::new();
+    let stats = clairlune_render::encode_package_gif(
+        &pkg,
+        theme,
+        buddy,
+        6000,
+        clairlune_render::Smoothness::Balanced,
+        sign.then_some(clairlune_render::SIGNATURE),
+        &mut gif,
+    )
     .map_err(|e| e.to_string())?;
+    let out = free_place(dest, &file_stem(&dir), "gif", &gif);
+    clairlune_render::write_bytes(&out, &gif).map_err(|e| format!("{}: {e}", out.display()))?;
     tracing::info!(target: "clairlune", path = %out.display(), frames = stats.frames_written, ms = stats.elapsed_ms, "exported gif");
     Ok(Done::Exported(out))
 }
@@ -1654,8 +1669,8 @@ fn export(
 ) -> Result<Done, String> {
     let dir = export_source(archive, source)?;
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
-    let out = dest.join(format!("{}.png", file_stem(&dir)));
     let bytes = png_bytes_for_export(&dir, still, theme, buddy, sign)?;
+    let out = free_place(dest, &file_stem(&dir), "png", &bytes);
     clairlune_render::write_bytes(&out, &bytes).map_err(|e| format!("{}: {e}", out.display()))?;
     tracing::info!(target: "clairlune", path = %out.display(), sign, "exported");
     Ok(Done::Exported(out))
@@ -1700,6 +1715,21 @@ pub(crate) fn signed_png(bytes: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_image_doesnt_replace_a_different_one() {
+        let dir = std::env::temp_dir().join(format!("clairlune-free-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let save = |bytes: &[u8]| {
+            let at = free_place(&dir, "2026_seed-7", "png", bytes);
+            std::fs::write(&at, bytes).unwrap();
+            at.file_name().unwrap().to_string_lossy().into_owned()
+        };
+        let names = [save(b"light"), save(b"dark"), save(b"light"), save(b"dark")];
+        std::fs::remove_dir_all(&dir).unwrap();
+        let (light, dark) = ("2026_seed-7.png", "2026_seed-7-2.png");
+        assert_eq!(names, [light, dark, light, dark]);
+    }
 
     fn monitor(w: u32, h: u32) -> Monitor {
         Monitor {

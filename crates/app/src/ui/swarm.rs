@@ -165,6 +165,8 @@ struct Screen {
     ascii: ascii_view::AsciiState,
     size: Vec2,
     scale: f32,
+    /// Asked for with the keys.
+    zoom: f32,
     time: f64,
     held: bool,
     /// Layout that looked wrong in the last frame. egui needs a frame to get
@@ -252,6 +254,7 @@ fn names(dice: &mut Dice) -> String {
         "Quiet harbour", "x", "", "   ", "\u{65e5}\u{672c}\u{306e}\u{6708}\u{591c}", "\u{1f980}\u{1f980}\u{1f980}",
         "A name that somebody pasted in from a web page and never looked at again, so it is far too long for any row",
         "Averyveryveryverylongnamewithnospacesinitatallwhichcannotbewrappedanywhereatallnotevenhere",
+        "Couldn't open /Users/somebody/Pictures/Holidays 2026/the lake/an empty one.jpg: Format error decoding Jpeg: I/O errors Not enough bytes, expected 2 but found 0",
     ])
     .to_string()
 }
@@ -326,6 +329,7 @@ impl Desk {
                 seed: Some(dice.next()),
                 next_in_minutes: Some(12),
                 start_at_login: Some(false),
+                at_oldest: dice.chance(4),
                 ask_start_at_login: dice.chance(6),
                 export_dir: "C:/Users/someone/Pictures/Clairlune".into(),
                 report: "Clairlune 0.0.0\n".repeat(dice.below(40)),
@@ -373,6 +377,7 @@ impl Desk {
                 ascii: Default::default(),
                 size: least(kind),
                 scale: 1.0,
+                zoom: 1.0,
                 time: 0.0,
                 held: false,
                 suspects: Vec::new(),
@@ -450,7 +455,7 @@ impl Desk {
         let theme = self.theme;
         let s = &mut self.screens[at];
         s.time += 1.0 / 30.0;
-        let room = zoom_room(&s.ctx, s.kind, s.size);
+        let room = zoom_to_fit(&s.ctx, s.kind, s.size, s.zoom);
         let size = s.size / s.ctx.zoom_factor();
         let mut input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
@@ -475,7 +480,7 @@ impl Desk {
         });
         let typing = key.is_some() && ctx.text_edit_focused();
         let mut out = ctx.run_ui(input, |ui| {
-            zoom_keys(ui.ctx(), room);
+            zoom_keys(ui.ctx(), &mut s.zoom, room);
             let mut model = Model {
                 settings: &mut self.settings,
                 status: &self.status,
@@ -511,7 +516,12 @@ impl Desk {
                 .map(|(id, n)| {
                     let named = Named {
                         role: n.role(),
-                        label: n.label().unwrap_or_default().to_string(),
+                        // Its own name, or that of the text beside it.
+                        label: match (n.label(), n.labelled_by()) {
+                            (Some(l), _) => l.to_string(),
+                            (None, []) => String::new(),
+                            (None, _) => "(the text beside it)".into(),
+                        },
                         value: n.value().unwrap_or_default().to_string(),
                     };
                     (*id, named)
@@ -697,6 +707,11 @@ impl Desk {
         {
             self.wrong(at, p);
         }
+        let notes: Vec<Rect> = texts
+            .iter()
+            .filter(|(text, ..)| self.status.note.as_ref() == Some(text))
+            .map(|(_, shown, _)| *shown)
+            .collect();
         for (text, shown, clip) in texts {
             if [
                 "NaN",
@@ -724,7 +739,9 @@ impl Desk {
             // (Text with less room than it needs is clipped on purpose: a
             // short slot's label, a long value in its box, the drifting name.)
             let had_room = shown.width() + 18.0 < clip.width();
-            if up_and_down && cut > 3.0 && had_room {
+            // (Nor what is being dragged, a monitor in the arrangement.)
+            let held = self.screens[at].held;
+            if up_and_down && cut > 3.0 && had_room && !held {
                 let what: String = text.chars().take(60).collect();
                 suspects.push((
                     format!("text cut off at the side: {what:?}"),
@@ -733,6 +750,26 @@ impl Desk {
             }
         }
         let screen = &self.screens[at];
+        // The note at the sidebar's foot. (Under the pointer it opens in full.)
+        let pointer = ctx.pointer_latest_pos().unwrap_or(Pos2::ZERO);
+        if let Some(note) = &self.status.note
+            && screen.kind == Kind::Settings
+            && !notes.iter().any(|r| r.expand(8.0).contains(pointer))
+        {
+            for w in widgets(ctx) {
+                let section = screen.name(w.id).is_some_and(|n| {
+                    view::Section::ALL.iter().any(|s| s.name() == n.label)
+                        && w.rect.left() < view::SETTINGS_MIN_WIDTH / 4.0
+                });
+                if section && let Some(r) = notes.iter().find(|r| r.shrink(2.0).intersects(w.rect))
+                {
+                    suspects.push((
+                        "the note is over the sections".into(),
+                        format!("{r:?} over {:?}: {note:?}", w.rect),
+                    ));
+                }
+            }
+        }
         let named = |id| {
             screen.name(id).map_or("a control".to_string(), |n| {
                 let label: String = n.label.chars().take(40).collect();
@@ -741,15 +778,14 @@ impl Desk {
         };
         // Someone who can't see the window hears what each control is.
         for w in widgets(ctx) {
-            use egui::Role::{Button, CheckBox, ComboBox, Link, RadioButton, Slider, Tab};
-            if let Some(n) = screen.name(w.id)
-                && [Button, CheckBox, ComboBox, Link, RadioButton, Slider, Tab].contains(&n.role)
-                && n.label.trim().is_empty()
-                && n.value.trim().is_empty()
-            {
+            let n = screen.name(w.id);
+            let input = n.is_some_and(|n| egui::accessibility::is_input(n.role));
+            // (Tab stops there, so it is told what it is.)
+            let stop = w.sense.is_focusable() && w.enabled && w.visible;
+            if (input || stop) && n.is_none_or(|n| n.label.trim().is_empty()) {
                 suspects.push((
-                    format!("a {:?} without a name", n.role),
-                    format!("it is at {:?}", w.rect),
+                    format!("a {:?} without a name", n.map(|n| n.role)),
+                    format!("it is at {:?} and says {:?}", w.rect, n.map(|n| &n.value)),
                 ));
             }
         }
@@ -965,8 +1001,10 @@ impl Desk {
             }
             Habit::Resize => {
                 let least = least(self.screens[at].kind);
-                self.screens[at].size = match self.dice.below(4) {
+                self.screens[at].size = match self.dice.below(5) {
                     0 => least,
+                    // On a screen that's smaller than that.
+                    4 => (least * self.dice.between(0.6, 1.0)).round(),
                     1 => vec2(3840.0, 2080.0),
                     2 => vec2(least.x, 2000.0),
                     _ => {
@@ -1338,7 +1376,8 @@ fn crowd(first: u64, users: u64, steps: usize, time: Duration, threads: usize) {
     println!("{sat} fake users, {} kinds of problems", found.len());
     let reached = reached.into_inner().unwrap();
     println!("they reached: {reached:?}");
-    if sat >= 100 {
+    // (In a small crowd nobody may happen to.)
+    if sat >= 400 {
         for must in [
             "(a text box)",
             "DeleteLibrary",

@@ -239,21 +239,11 @@ const SPOILED_TIMELINES: [Option<&[u8]>; 6] = [
     Some(b""),
     Some(b"layout ="),
     Some(b"\xff\xfe[\0t\0"),
-    Some(b"layout = \"single\"\n[[slot]]\nstart = \"00:00\"\ncontent = { type = \"random\" }\n[[slot]]\nstart = \"12:00\"\ncontent = { type = \"item\", id = \"../..\" }\n"),
+    Some(b"layout = \"single\"\n[[single.slot]]\nstart = \"00:00\"\ncontent = { type = \"random\" }\n[[single.slot]]\nstart = \"12:00\"\ncontent = { type = \"item\", id = \"../..\" }\n"),
     Some(b"layout = \"weekly\"\n[[day.monday.slot]]\nstart = \"24:00\"\ncontent = { type = \"random\" }\n"),
 ];
 
 impl App {
-    fn windows(&mut self) -> [&mut Option<ui::UiWindow>; 5] {
-        [
-            &mut self.settings_window,
-            &mut self.library_window,
-            &mut self.timeline_window,
-            &mut self.archive_window,
-            &mut self.ascii_window,
-        ]
-    }
-
     pub(crate) fn run_fake_user(&mut self, event_loop: &ActiveEventLoop) {
         let Some(mut user) = self.fake_user.take() else {
             return;

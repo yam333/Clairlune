@@ -213,6 +213,7 @@ impl ApplicationHandler<AppEvent> for App {
         match event {
             AppEvent::FolderPicked(picked) => {
                 self.picking_folder = false;
+                tracing::debug!(target: "clairlune", picked = picked.is_some(), "folder picker closed");
                 if let Some(dir) = picked {
                     self.settings.export.folder = dir.display().to_string();
                     self.save_settings();
@@ -221,6 +222,7 @@ impl ApplicationHandler<AppEvent> for App {
             }
             AppEvent::AsciiImagePicked(picked) => {
                 self.picking_ascii_image = false;
+                tracing::debug!(target: "clairlune", picked = picked.is_some(), "image picker closed");
                 if let Some(path) = picked {
                     self.load_ascii_file(&path);
                 }
@@ -253,6 +255,21 @@ impl ApplicationHandler<AppEvent> for App {
             }
             AppEvent::Done(d) => self.on_done(d),
             AppEvent::OpenSettings => self.open_settings(event_loop, None),
+            AppEvent::Accessibility(e) => {
+                if let Some(w) = [
+                    &mut self.settings_window,
+                    &mut self.library_window,
+                    &mut self.timeline_window,
+                    &mut self.archive_window,
+                    &mut self.ascii_window,
+                ]
+                .into_iter()
+                .flatten()
+                .find(|w| w.id() == e.window_id)
+                {
+                    w.on_accessibility(e.window_event);
+                }
+            }
             AppEvent::UpdateChecked(r) => self.on_update_checked(r),
             AppEvent::Installing(step) => self.on_installing(step, event_loop),
             #[cfg(windows)]

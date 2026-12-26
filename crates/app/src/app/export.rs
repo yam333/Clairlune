@@ -125,7 +125,10 @@ impl App {
     pub(crate) fn load_ascii_file(&mut self, path: &Path) {
         use clairlune_render::img2ascii::RgbaImage;
         let loaded = open_image(path)
-            .map_err(|e| format!("Couldn't open {}: {e}", path.display()))
+            .map_err(|e| {
+                let name = path.file_name().unwrap_or(path.as_os_str());
+                format!("Couldn't open {}: {e}", name.to_string_lossy())
+            })
             .and_then(|dyn_img| {
                 let rgba = dyn_img.into_rgba8();
                 let (w, h) = rgba.dimensions();

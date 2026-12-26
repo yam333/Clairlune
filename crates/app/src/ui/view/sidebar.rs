@@ -129,9 +129,11 @@ pub(crate) fn now_showing(
                 {
                     actions.push(UiAction::NewWallpaper);
                 }
-                if icon_button(ui, theme, Icon::Previous, "Previous wallpaper").clicked() {
-                    actions.push(UiAction::Previous);
-                }
+                ui.add_enabled_ui(!status.at_oldest, |ui| {
+                    if icon_button(ui, theme, Icon::Previous, "Previous wallpaper").clicked() {
+                        actions.push(UiAction::Previous);
+                    }
+                });
                 if icon_button(ui, theme, Icon::Keep, "Save to library").clicked() {
                     actions.push(UiAction::SaveToLibrary);
                 }

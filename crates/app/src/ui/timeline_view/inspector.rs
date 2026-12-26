@@ -46,12 +46,14 @@ pub(crate) fn inspector(
         group(ui, "Starts at");
         let mut moved = false;
         ui.horizontal(|ui| {
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut st.start_text)
-                    // "00:00" in full, with the field's own margins.
-                    .desired_width(76.0)
-                    .font(FontId::new(text::BODY.size, FontFamily::Monospace)),
-            );
+            let field = ui
+                .add(
+                    egui::TextEdit::singleline(&mut st.start_text)
+                        // "00:00" in full, with the field's own margins.
+                        .desired_width(76.0)
+                        .font(FontId::new(text::BODY.size, FontFamily::Monospace)),
+                )
+                .accessible_name("Starts at");
             if field.lost_focus() {
                 match timeline::parse_time(&st.start_text) {
                     Some(m) if m != slot.start => {
@@ -130,7 +132,9 @@ pub(crate) fn inspector(
                         for item in look.items {
                             ui.selectable_value(id, item.id.clone(), &item.name);
                         }
-                    });
+                    })
+                    .response
+                    .accessible_name("Saved wallpaper");
                 ui.add_space(space::S2);
                 let w = ui.available_width();
                 if let Some(tex) = st.thumbs.get(ui.ctx(), look.dir, id) {
@@ -157,11 +161,13 @@ pub(crate) fn inspector(
                     st.tag_text = tag.clone().unwrap_or_default();
                     st.tag_for = Some((d, i));
                 }
-                let field = ui.add(
-                    egui::TextEdit::singleline(&mut st.tag_text)
-                        .hint_text("tag, e.g. evening")
-                        .desired_width(ui.available_width()),
-                );
+                let field = ui
+                    .add(
+                        egui::TextEdit::singleline(&mut st.tag_text)
+                            .hint_text("tag, e.g. evening")
+                            .desired_width(ui.available_width()),
+                    )
+                    .accessible_name("Tag");
                 if field.lost_focus() {
                     let typed = st.tag_text.trim();
                     *tag = (!typed.is_empty()).then(|| typed.to_string());

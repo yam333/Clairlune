@@ -153,6 +153,8 @@ pub struct Status {
     /// The wallpaper on screen is playing live (settings or item/slot choice).
     pub live_active: bool,
     pub busy: bool,
+    /// No earlier wallpaper to go back to.
+    pub at_oldest: bool,
     /// A custom ASCII wallpaper is currently being saved to the library.
     pub saving_library: bool,
     /// Registered to start at login; `None` where this build can't manage it.
@@ -500,10 +502,15 @@ fn own_frame(ui: &mut Ui, theme: Theme, st: &mut ViewState, screen: Rect) {
                 }
             }
         });
-    let Some(at) = ui.ctx().pointer_hover_pos() else {
+    // Where it was pressed: a quick hand is somewhere else by this frame (over
+    // the top edge, and moving the window would have made it taller).
+    let pressed = ui.ctx().input(|i| i.pointer.primary_pressed());
+    let origin = ui
+        .ctx()
+        .input(|i| i.pointer.press_origin().filter(|_| pressed));
+    let Some(at) = origin.or_else(|| ui.ctx().pointer_hover_pos()) else {
         return;
     };
-    let pressed = ui.ctx().input(|i| i.pointer.primary_pressed());
     let edge = 6.0;
     let (l, r) = (at.x - screen.min.x < edge, screen.max.x - at.x < edge);
     let (tp, b) = (at.y - screen.min.y < edge, screen.max.y - at.y < edge);
@@ -703,12 +710,8 @@ mod tests {
         assert_eq!(values, [true, false]);
     }
 
-    /// Renders Settings with the first run's question up for `frames`, each
-    /// with `events`, and returns the actions asked for.
-    fn ask_frames(events: &[egui::Event], frames: usize) -> Vec<UiAction> {
-        let ctx = egui::Context::default();
-        style::apply(&ctx, Theme::Light);
-        let mut st = ViewState {
+    fn general() -> ViewState {
+        ViewState {
             section: Section::General,
             thumb: None,
             toast: None,
@@ -717,7 +720,56 @@ mod tests {
             grain: None,
             chrome: None,
             lands: LandThumbs::default(),
+        }
+    }
+
+    #[test]
+    fn a_quick_hand_moves_the_window_and_doesnt_stretch_it() {
+        // Pressed at `from`, and already at `to` in the same frame.
+        let asked = |from: egui::Pos2, to: egui::Pos2| {
+            let ctx = egui::Context::default();
+            style::apply(&ctx, Theme::Dark);
+            let mut st = general();
+            let press = egui::Event::PointerButton {
+                pos: from,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            };
+            for events in [
+                vec![egui::Event::PointerMoved(from)],
+                vec![press, egui::Event::PointerMoved(to)],
+            ] {
+                let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 700.0));
+                let input = egui::RawInput {
+                    screen_rect: Some(screen),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run_ui(input, |ui| own_frame(ui, Theme::Dark, &mut st, screen))
+                    .drop_without_applying_deltas();
+            }
+            st.chrome
         };
+        let title = pos2(600.0, 18.0);
+        assert_eq!(asked(title, title), Some(Chrome::Drag));
+        assert_eq!(asked(title, pos2(600.0, 2.0)), Some(Chrome::Drag));
+        assert_eq!(asked(title, pos2(600.0, -60.0)), Some(Chrome::Drag));
+        assert_eq!(asked(title, pos2(600.0, 90.0)), Some(Chrome::Drag));
+        let edge = winit::window::ResizeDirection::South;
+        assert_eq!(
+            asked(pos2(600.0, 697.0), pos2(600.0, 640.0)),
+            Some(Chrome::Resize(edge))
+        );
+        assert_eq!(asked(pos2(600.0, 300.0), pos2(600.0, 2.0)), None);
+    }
+
+    /// Renders Settings with the first run's question up for `frames`, each
+    /// with `events`, and returns the actions asked for.
+    fn ask_frames(events: &[egui::Event], frames: usize) -> Vec<UiAction> {
+        let ctx = egui::Context::default();
+        style::apply(&ctx, Theme::Light);
+        let mut st = general();
         let mut settings = Settings::default();
         let status = Status {
             ask_start_at_login: true,
@@ -781,7 +833,7 @@ mod tests {
                 ..Default::default()
             };
             ctx.run_ui(input, |ui| {
-                settled_text(ui, "test-clock", value, "", CLOCK_W, |t| {
+                settled_text(ui, "test-clock", "Time", value, "", CLOCK_W, |t| {
                     crate::settings::parse_clock(t).is_some()
                 });
             })

@@ -26,6 +26,7 @@ impl App {
             theme,
             self.last_section,
             bounds,
+            self.proxy.clone(),
         ) {
             Ok(w) => self.timeline_window = Some(w),
             Err(e) => {
@@ -62,6 +63,7 @@ impl App {
             theme,
             self.last_section,
             bounds,
+            self.proxy.clone(),
         ) {
             Ok(w) => {
                 self.settings_window = Some(w);
@@ -124,6 +126,7 @@ impl App {
             theme,
             self.last_section,
             bounds,
+            self.proxy.clone(),
         ) {
             Ok(w) => self.ascii_window = Some(w),
             Err(e) => tracing::warn!(target: "clairlune", error = %e, "no image-to-ascii window"),
@@ -145,6 +148,7 @@ impl App {
             theme,
             self.last_section,
             bounds,
+            self.proxy.clone(),
         ) {
             Ok(w) => self.library_window = Some(w),
             Err(e) => tracing::warn!(target: "clairlune", error = %e, "no library window"),
@@ -208,6 +212,7 @@ impl App {
             theme,
             self.last_section,
             bounds,
+            self.proxy.clone(),
         ) {
             Ok(w) => self.archive_window = Some(w),
             Err(e) => {
@@ -292,6 +297,7 @@ impl App {
                         if self.current.as_deref() == Some(dir_of(&name).as_path()) {
                             self.current = None;
                         }
+                        self.show_busy();
                         "Deleted from the archive.".to_string()
                     }
                     Err(e) => format!("Couldn't delete it: {e}"),

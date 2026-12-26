@@ -4,6 +4,17 @@
 use crate::*;
 
 impl App {
+    /// Every window there can be.
+    pub(super) fn windows(&mut self) -> [&mut Option<crate::ui::UiWindow>; 5] {
+        [
+            &mut self.settings_window,
+            &mut self.library_window,
+            &mut self.timeline_window,
+            &mut self.archive_window,
+            &mut self.ascii_window,
+        ]
+    }
+
     /// Keeps the metronome at the live frame rate while live plays
     /// (Windows; elsewhere the event loop's own timer is enough).
     pub(crate) fn set_metronome(&self, playing: bool) {
@@ -223,6 +234,9 @@ impl App {
             return;
         }
         self.monitors_changed_at = None;
+        for w in self.windows().into_iter().flatten() {
+            w.fit_screen();
+        }
         let layout = monitor_layout(event_loop);
         if self.monitor_layout.as_ref() == Some(&layout) {
             // A change that changed nothing (a work-area nudge).
@@ -455,6 +469,7 @@ impl App {
             Ok(t) => {
                 t.set_monitors(&self.tray_monitors);
                 self.tray = Some(t);
+                self.show_busy();
                 tracing::debug!(target: "clairlune", memory_mb = memory_mb(), "tray ready");
             }
             Err(e) => tracing::error!(target: "clairlune", error = %e, "no tray icon"),

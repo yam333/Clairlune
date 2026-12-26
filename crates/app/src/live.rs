@@ -4,6 +4,7 @@
 //! live starts from exactly what's there, and stopping leaves it.
 
 use crate::apply::LiveScene;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 /// The live host: windows in the desktop layer (Windows), or desktop-level
@@ -24,6 +25,24 @@ const HEALTH_CHECK: Duration = Duration::from_secs(1);
 /// starts this much later.
 #[cfg(target_os = "macos")]
 const MENU_BAR_SETTLE: Duration = Duration::from_secs(2);
+
+/// Whether Explorer came back without the still a monitor had: with an older
+/// one of ours (it may be deleted by now), or with what was there before
+/// Clairlune. Another picture is one the user chose meanwhile, and stays.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn still_gone(
+    monitor: &str,
+    on: Option<&Path>,
+    still: &Path,
+    before: &clairlune_platform::Snapshot,
+) -> bool {
+    let as_before = || {
+        let mut all = before.monitors.iter();
+        all.any(|(id, was)| id == monitor && was.as_deref() == on)
+    };
+    let older = |on: &Path| on != still && (!on.is_file() || on.parent() == still.parent());
+    on.is_some_and(older) || as_before()
+}
 
 pub struct Live {
     /// What's on screen, to play (and to play again after a restart).
@@ -134,10 +153,36 @@ impl Live {
         }
     }
 
-    /// Starts playing again (Explorer restarted: the old windows are gone).
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// Explorer restarted: the old windows are gone, so playing starts again,
+    /// and a monitor where Explorer forgot the still gets it back.
+    #[cfg(windows)]
     pub fn refresh(&mut self) {
         self.restart();
+        let stills: Vec<_> = self
+            .scenes
+            .iter()
+            .filter_map(|s| Some((s.monitor.clone(), s.still.clone()?)))
+            .collect();
+        // (Explorer may take its time to answer.)
+        let _ = std::thread::Builder::new()
+            .name("clairlune-stills".into())
+            .spawn(move || {
+                let Ok(host) = clairlune_platform::detect() else {
+                    return;
+                };
+                let before = stills
+                    .first()
+                    .and_then(|(_, still)| clairlune_platform::StillStore::new(still.parent()?).ok()?.original().ok()?)
+                    .unwrap_or_default();
+                for (monitor, still) in stills {
+                    let gone = host
+                        .current(&monitor)
+                        .is_ok_and(|on| still_gone(&monitor.id, on.as_deref(), &still, &before));
+                    if gone && let Err(e) = host.set_static(&monitor, &still) {
+                        tracing::warn!(target: "clairlune", error = %e, "could not set the still again");
+                    }
+                }
+            });
     }
 
     /// A wallpaper was applied: play its scenes.
@@ -472,5 +517,40 @@ fn cover_policy(p: crate::settings::CoverPause) -> clairlune_live::CoverPolicy {
 impl Drop for Live {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explorer_forgot_the_still_but_the_user_did_not_choose() {
+        let dir = std::env::temp_dir().join(format!("clairlune-stills-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("current")).unwrap();
+        let file = |name: &str| {
+            std::fs::write(dir.join(name), b"x").unwrap();
+            dir.join(name)
+        };
+        let still = file("current/new.png");
+        let (older, windows, holiday) = (
+            file("current/old.png"),
+            file("img0.jpg"),
+            file("holiday.jpg"),
+        );
+        let before = clairlune_platform::Snapshot {
+            monitors: vec![("a".into(), Some(windows.clone())), ("b".into(), None)],
+            position: None,
+        };
+        let gone = |id: &str, on: Option<&Path>| still_gone(id, on, &still, &before);
+        assert!(!gone("a", Some(&still)));
+        assert!(gone("a", Some(&older)));
+        assert!(gone("a", Some(&dir.join("current/deleted.png"))));
+        assert!(gone("a", Some(&windows)));
+        assert!(!gone("a", Some(&holiday)));
+        // A plain colour, as before; and one chosen since.
+        assert!(gone("b", None));
+        assert!(!gone("a", None));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -180,7 +180,8 @@ pub fn show(
                             egui::TextEdit::singleline(&mut st.query)
                                 .desired_width(200.0)
                                 .hint_text("Search name, tag or seed"),
-                        );
+                        )
+                        .accessible_name("Search");
                     }
                 });
             });
@@ -400,11 +401,13 @@ fn action_bar(
         st.tags_for = Some((item.id.clone(), item.tags.clone()));
     }
     ui.horizontal(|ui| {
-        let edit = ui.add(
-            egui::TextEdit::singleline(&mut st.name_edit)
-                .desired_width(240.0)
-                .hint_text("Name"),
-        );
+        let edit = ui
+            .add(
+                egui::TextEdit::singleline(&mut st.name_edit)
+                    .desired_width(240.0)
+                    .hint_text("Name"),
+            )
+            .accessible_name("Name");
         if edit.lost_focus() {
             let name = st.name_edit.trim();
             if !name.is_empty() && name != item.name {
@@ -413,11 +416,13 @@ fn action_bar(
                 actions.push(UiAction::UpdateLibrary(Box::new(renamed)));
             }
         }
-        let tags = ui.add(
-            egui::TextEdit::singleline(&mut st.tags_edit)
-                .desired_width(200.0)
-                .hint_text("Tags, e.g. evening"),
-        );
+        let tags = ui
+            .add(
+                egui::TextEdit::singleline(&mut st.tags_edit)
+                    .desired_width(200.0)
+                    .hint_text("Tags, e.g. evening"),
+            )
+            .accessible_name("Tags");
         if tags.lost_focus() {
             let parsed = parse_tags(&st.tags_edit);
             st.tags_edit = format_tags(&parsed);
