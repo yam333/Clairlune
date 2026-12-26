@@ -225,6 +225,21 @@ pub fn tilde(text: &str, home: Option<&str>) -> String {
     out
 }
 
+/// The settings without where the user lives (for sunset times): bundles get
+/// attached to public issues.
+fn without_location(toml: &str) -> String {
+    toml.lines()
+        .map(|l| {
+            let key = l.split('=').next().unwrap_or("").trim();
+            if key.ends_with("location") && l.contains('=') {
+                "location = \"(left out)\"\n".to_string()
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect()
+}
+
 /// What the app knows about the system for a bundle.
 pub struct SystemInfo {
     pub monitors: Vec<String>,
@@ -314,7 +329,7 @@ pub fn export_bundle(
     }
     for name in ["settings.toml", "timeline.toml"] {
         if let Ok(text) = std::fs::read_to_string(config_dir.join(name)) {
-            add(name, &t(&text))?;
+            add(name, &without_location(&t(&text)))?;
         }
     }
     zip.finish().map_err(|e| e.to_string())?;
@@ -419,5 +434,19 @@ mod tests {
         for d in [data, config, out] {
             std::fs::remove_dir_all(d).unwrap();
         }
+    }
+
+    #[test]
+    fn a_bundle_doesnt_say_where_the_user_lives() {
+        let mut settings = crate::settings::Settings::default();
+        settings.theme.location = "40.71, -74.01".into();
+        settings.theme.follow_sun = true;
+        let text = toml::to_string_pretty(&settings).unwrap();
+        assert!(text.contains("40.71"));
+        let out = without_location(&text);
+        assert!(!out.contains("40.71"), "{out}");
+        assert!(out.contains("follow_sun = true"));
+        assert!(toml::from_str::<crate::settings::Settings>(&out).is_ok());
+        assert!(!without_location("theme.location=\"40.71, -74.01\"").contains("40"));
     }
 }

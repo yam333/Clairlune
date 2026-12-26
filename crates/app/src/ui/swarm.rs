@@ -1200,6 +1200,13 @@ fn bad_settings(s: &Settings) -> Vec<String> {
             }
         }
     }
+    for m in &s.display.monitors {
+        if m.span_at
+            .is_some_and(|[x, y]| x.abs().max(y.abs()) > 100_000)
+        {
+            out.push("a monitor miles away from the others".into());
+        }
+    }
     let mut ids: Vec<&String> = s.display.monitors.iter().map(|m| &m.id).collect();
     ids.sort();
     ids.dedup();

@@ -54,7 +54,9 @@ pub fn arrange(monitors: &[Monitor], display: &DisplaySettings) -> Vec<Placed> {
                 .iter()
                 .find(|s| s.id == m.id)
                 .and_then(|s| s.span_at)
-                .unwrap_or([m.x, m.y]);
+                .unwrap_or([m.x, m.y])
+                // (Typed into the file, it can be any number.)
+                .map(|at| at.clamp(-FAR, FAR));
             Placed {
                 id: m.id.clone(),
                 x,
@@ -74,7 +76,59 @@ pub fn arrange(monitors: &[Monitor], display: &DisplaySettings) -> Vec<Placed> {
     {
         first.main = true;
     }
+    let main = placed.iter().position(|p| p.main).unwrap_or(0);
+    close_up(&mut placed, main);
     placed
+}
+
+/// No desk is this wide.
+const FAR: i32 = 1_000_000;
+
+/// Brings monitors left far from the others back to within half a monitor of
+/// them (`stays` is the one that isn't moved). The scene is as big as all of
+/// them with the gaps between, so one dropped a long way off would make it
+/// too big to draw.
+pub fn close_up(placed: &mut [Placed], stays: usize) {
+    let Some(first) = placed.get(stays) else {
+        return;
+    };
+    let most = (first.w.max(first.h) / 2) as i32;
+    // From the edges (a, b) of those in place to one at `at`, `len` long:
+    // how far it is beyond them, with the side it's on.
+    let beyond = |at: i32, len: u32, a: i32, b: i32| {
+        if at > b {
+            at - b
+        } else {
+            (at + len as i32 - a).min(0)
+        }
+    };
+    let mut kept = (first.x, first.y, first.right(), first.bottom());
+    let mut rest: Vec<usize> = (0..placed.len()).filter(|i| *i != stays).collect();
+    while !rest.is_empty() {
+        // The nearest first, so one between two others isn't passed over.
+        let gap = |p: &Placed| {
+            (
+                beyond(p.x, p.w, kept.0, kept.2),
+                beyond(p.y, p.h, kept.1, kept.3),
+            )
+        };
+        let nearest = (0..rest.len())
+            .min_by_key(|&n| {
+                let (x, y) = gap(&placed[rest[n]]);
+                x.abs().max(y.abs())
+            })
+            .unwrap_or(0);
+        let p = &mut placed[rest.swap_remove(nearest)];
+        let (x, y) = gap(p);
+        p.x -= x - x.clamp(-most, most);
+        p.y -= y - y.clamp(-most, most);
+        kept = (
+            kept.0.min(p.x),
+            kept.1.min(p.y),
+            kept.2.max(p.right()),
+            kept.3.max(p.bottom()),
+        );
+    }
 }
 
 /// The scene the monitors share.
@@ -367,5 +421,50 @@ mod tests {
         assert!(customised(&s.display));
         // A monitor whose only setting is its place is kept.
         assert_eq!(s.display.monitors.len(), 1);
+    }
+
+    #[test]
+    fn a_monitor_dropped_far_away_comes_back() {
+        let screens = desk();
+        let mut d = DisplaySettings::default();
+        let mut state = 7u64;
+        let mut roll = |n: i64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            ((state >> 33) as i64 % (2 * n + 1) - n) as i32
+        };
+        for reach in [500, 9000, 400_000, i64::from(i32::MAX)] {
+            for _ in 0..500 {
+                d.monitors = screens
+                    .iter()
+                    .map(|m| crate::settings::MonitorSettings {
+                        id: m.id.clone(),
+                        span_at: Some([roll(reach), roll(reach)]),
+                        ..Default::default()
+                    })
+                    .collect();
+                let placed = arrange(&screens, &d);
+                let s = spread(&placed);
+                assert!(s.width <= 4480 + 1512 + 2 * 1280, "{} wide", s.width);
+                assert!(
+                    s.height <= 1440 + 1080 + 982 + 2 * 1280,
+                    "{} high",
+                    s.height
+                );
+                // Again, nothing moves: what's shown is what's kept.
+                let mut again = placed.clone();
+                close_up(&mut again, 0);
+                assert_eq!(again, placed);
+            }
+        }
+        // Near enough: left where it was put.
+        d.monitors[1].span_at = Some([2560 + 900, -300]);
+        d.monitors[0].span_at = Some([0, 0]);
+        d.monitors[2].span_at = None;
+        assert_eq!(
+            (arrange(&screens, &d)[1].x, arrange(&screens, &d)[1].y),
+            (3460, -300)
+        );
     }
 }

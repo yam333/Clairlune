@@ -116,10 +116,13 @@ pub(crate) fn arrangement(
         let i = placed.iter().position(|m| m.id == d.id)?;
         let (x, y) = geo.units(pointer? - d.grab);
         let reach = (SNAP / geo.k) as i32;
-        Some((
-            i,
-            span::snap(&placed, i, x.round() as i32, y.round() as i32, reach),
-        ))
+        let (x, y) = span::snap(&placed, i, x.round() as i32, y.round() as i32, reach);
+        // Not further off than it may stay.
+        let mut there = placed.clone();
+        (there[i].x, there[i].y) = (x, y);
+        let stays = usize::from(i == 0);
+        span::close_up(&mut there, stays);
+        Some((i, (there[i].x, there[i].y)))
     });
     let mut rects = Vec::new();
     for (i, m) in placed.iter().enumerate() {
@@ -245,8 +248,14 @@ pub(crate) fn arrangement(
                 grab: at - rects[i].min,
             });
         }
-        if resp.drag_stopped()
-            && let Some((j, (x, y))) = moving
+        if !resp.drag_stopped() {
+            continue;
+        }
+        // (Let go outside the window, it stays where it was.)
+        if ps.arrange_drag.as_ref().is_some_and(|d| !d.bar) {
+            ps.arrange_drag = None;
+        }
+        if let Some((j, (x, y))) = moving
             && j == i
         {
             // The whole arrangement is kept, so the others stay put if the
@@ -256,7 +265,6 @@ pub(crate) fn arrangement(
                 let name = label(&m.id);
                 s.edit_monitor(&m.id, &name, |ms| ms.span_at = Some(at));
             }
-            ps.arrange_drag = None;
         }
     }
     // Back to the system's arrangement.
@@ -426,6 +434,39 @@ mod tests {
         );
         h.drag(r.center(), target);
         assert_eq!(h.at("right"), Some([2560, 0]));
+    }
+
+    #[test]
+    fn dragging_away_again_and_again_goes_only_so_far() {
+        let mut h = Harness::new();
+        for _ in 0..12 {
+            let at = h.rect("right").center();
+            h.drag(at, at + vec2(900.0, 500.0));
+        }
+        let [x, y] = h.at("right").expect("moved");
+        assert!((2560..=2560 + 1280).contains(&x), "{x}");
+        assert!((0..=2422 + 1280).contains(&y), "{y}");
+    }
+
+    #[test]
+    fn letting_go_outside_the_window_ends_the_drag() {
+        let mut h = Harness::new();
+        let at = h.rect("right").center();
+        h.button(at, true);
+        h.frame(vec![Event::PointerMoved(at + vec2(30.0, 30.0))]);
+        assert!(h.ps.arrange_drag.is_some());
+        h.frame(vec![Event::PointerGone]);
+        h.frame(vec![Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: Modifiers::NONE,
+        }]);
+        h.frame(Vec::new());
+        assert!(
+            h.ps.arrange_drag.is_none(),
+            "it follows the pointer for ever"
+        );
     }
 
     #[test]
