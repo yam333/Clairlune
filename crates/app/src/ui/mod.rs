@@ -96,6 +96,8 @@ pub struct UiWindow {
     drawn: (winit::dpi::PhysicalSize<u32>, f64),
     /// How much bigger or smaller everything was made with the keys.
     zoom: f32,
+    /// The least size it was given.
+    least: Cell<(f64, f64)>,
     /// Maximized while the screens changed: `fit_screen` when it no longer is.
     unfit: bool,
     /// Where the pointer last was in it.
@@ -356,6 +358,7 @@ impl UiWindow {
             ascii: ascii_view::AsciiState::default(),
             drawn: (window.inner_size(), window.scale_factor()),
             zoom: 1.0,
+            least: Cell::new(min),
             unfit: false,
             pointer: None,
             window,
@@ -536,8 +539,12 @@ impl UiWindow {
     fn least_here(&self) -> Option<((f64, f64), place::Screen)> {
         let screen = place::screen_of(&self.window)?;
         let least = place::least_on(least_size(self.kind), &screen);
-        let to = winit::dpi::LogicalSize::new(least.0, least.1);
-        self.window.set_min_inner_size(Some(to));
+        // (Only when it's another one: this sets the window's size too, and it
+        // may be in the middle of being dragged.)
+        if self.least.replace(least) != least {
+            let to = winit::dpi::LogicalSize::new(least.0, least.1);
+            self.window.set_min_inner_size(Some(to));
+        }
         Some((least, screen))
     }
 
