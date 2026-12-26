@@ -98,6 +98,10 @@ pub struct UiWindow {
     repaint_at: Option<std::time::Instant>,
     /// Hidden behind other windows or on another Space.
     occluded: bool,
+    /// Pictures and letters the painter had no surface to put up or take
+    /// down for (the window was hidden): they go with the next frame, or
+    /// they'd be missing from then on, or never given back.
+    textures: egui::TexturesDelta,
     /// What the fake user does next, a frame at a time.
     #[cfg(feature = "fake-users")]
     fake: std::collections::VecDeque<Vec<egui::Event>>,
@@ -334,6 +338,7 @@ impl UiWindow {
             screenshot_to: None,
             repaint_at: None,
             occluded: false,
+            textures: Default::default(),
             #[cfg(feature = "fake-users")]
             fake: Default::default(),
         })
@@ -658,12 +663,14 @@ impl UiWindow {
             f32::from(bg.2) / 255.0,
             1.0,
         ];
+        self.textures
+            .append(std::mem::take(&mut full.textures_delta));
         self.painter.paint_and_update_textures(
             ViewportId::ROOT,
             full.pixels_per_point,
             clear,
             &prims,
-            &mut full.textures_delta,
+            &mut self.textures,
             capture,
             &self.window,
         );
@@ -722,6 +729,7 @@ fn glass_frame(attrs: winit::window::WindowAttributes) -> winit::window::WindowA
 
 impl Drop for UiWindow {
     fn drop(&mut self) {
+        self.textures.clear();
         self.painter.destroy();
     }
 }
