@@ -577,7 +577,7 @@ def page_template(
         <li><a href="https://github.com/yam333/Clairlune">Source on GitHub</a></li>
       </ul>
       <div class="colophon-legal">
-        <p>Code dual-licensed under <a href="https://github.com/yam333/Clairlune/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/yam333/Clairlune/blob/main/LICENSE-APACHE">Apache-2.0</a>. Typefaces under the SIL Open Font License 1.1 (<a href="https://github.com/yam333/Clairlune/blob/main/NOTICE">NOTICE</a>).</p>
+        <p>Code dual-licensed under <a href="https://github.com/yam333/Clairlune/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/yam333/Clairlune/blob/main/LICENSE-APACHE">Apache-2.0</a>. Typefaces under the SIL Open Font License 1.1 (<a href="https://github.com/yam333/Clairlune/blob/main/NOTICE">NOTICE</a>). <a href="../licenses.txt">Library licenses</a>.</p>
         <p>Unofficial fan project, not affiliated with or endorsed by Anthropic. Clawd is Anthropic's character.</p>
       </div>
     </div>

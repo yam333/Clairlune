@@ -4,7 +4,9 @@ description = "Deterministic, seeded scene generation for the Clairlune ASCII-ar
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# Our code, the props and the Clawd drawings, which are fan art and not under
+# an open licence (NOTICE).
+license = "(MIT OR Apache-2.0) AND CC-BY-4.0 AND LicenseRef-Clawd-fan-art"
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true

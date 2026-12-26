@@ -14,16 +14,17 @@ Clawd artwork (fan art)
   Every drawing of Clawd in this project was made by this project from
   scratch. It is fan art of a character this project does not own. All
   rights in the character belong to Anthropic. These drawings are NOT
-  licensed under MIT, Apache-2.0 or any other open licence.
+  licensed under MIT, Apache-2.0 or any other open licence. Packages that
+  contain them say so as LicenseRef-Clawd-fan-art.
 
   This covers:
-    - assets/clawd/src/ (Aseprite sources, from milestone M0)
-    - crates/sprites/assets/clawd/ (exported sheets, from milestone M2)
+    - assets/clawd/src/ (Aseprite sources)
+    - crates/sprites/assets/clawd/ (exported sheets)
     - the placeholder pixel map in crates/scene/src/placeholder.rs
       (constant CLAWD_PLACEHOLDER)
 
 Other original art (props such as the campfire, icons, UI)
-  CC BY 4.0.
+  CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 
 The trailer (clairlune-trailer.mp4, attached to the 0.28.0 release)
   Made from the app's own renders and Settings screenshots by
@@ -41,4 +42,12 @@ Fonts
   Instrument Serif, Copyright 2022 The Instrument Serif Project Authors,
   SIL Open Font License 1.1 (crates/app/assets/fonts/InstrumentSerif-OFL.txt).
   IBM Plex Sans, Copyright 2017 IBM Corp. with Reserved Font Name "Plex",
-  SIL Open Font License 1.1 (crates/app/assets/fonts/OFL.txt).
+  SIL Open Font License 1.1 (crates/app/assets/fonts/OFL.txt). The website
+  uses it cut down to its Latin letters, renamed "Clairlune Sans", under the
+  same licence.
+
+Libraries
+  The app and the website's engine are built with other people's libraries,
+  under permissive licences. Their notices and licence texts come with every
+  download, in THIRD-PARTY-LICENSES.txt, and are on the website:
+  https://yam333.github.io/Clairlune/licenses.txt

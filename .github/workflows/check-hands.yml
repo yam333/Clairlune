@@ -50,16 +50,18 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The same code is built only once.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: app
         with:
           path: app
           key: hands-app-2-${{ runner.os }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'assets/**') }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         if: steps.app.outputs.cache-hit != 'true'
-      - uses: Swatinem/rust-cache@v2
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.app.outputs.cache-hit != 'true'
         with:
           shared-key: hands
@@ -96,8 +98,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: app
           key: hands-app-2-${{ runner.os }}-${{ hashFiles('crates/**', 'Cargo.lock', 'Cargo.toml', 'assets/**') }}
@@ -142,7 +144,7 @@ jobs:
           [ "${{ matrix.share }}" = 4 ] && app=app/clairlune
           [ "$RUNNER_OS" = Windows ] && app=app/clairlune.exe
           python scripts/hands/hands.py "$app" --seconds "$SECONDS_FOR_IT" --seed "$SEED" --share "${{ matrix.share }}/4" --only "$ONLY" --out out
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: hands-${{ matrix.os }}-${{ matrix.share }}

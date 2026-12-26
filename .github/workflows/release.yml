@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -44,17 +44,25 @@ jobs:
       # The oldest macOS supported (docs/dev/platform-support.md).
       MACOSX_DEPLOYMENT_TARGET: "13.0"
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: release-${{ matrix.target }}
       - name: Install cargo-packager
         run: cargo install cargo-packager --version 0.11.8 --locked
       - name: Build
         run: cargo build --release -p clairlune --target ${{ matrix.target }}
+      # What the libraries in this build ask to go with it. The packager puts it
+      # in the licenses folder (crates/app/Cargo.toml).
+      - name: Third-party licences
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/third_party.py --target ${{ matrix.target }}
       - name: Package
         run: cargo packager --release -p clairlune --target ${{ matrix.target }} --formats ${{ matrix.formats }}
       # No Developer ID (docs/dev/distribution.md), so the app is signed ad hoc,
@@ -82,6 +90,9 @@ jobs:
           mnt=$(mktemp -d)
           hdiutil attach "target/packages/Clairlune_${v}_${{ matrix.arch }}.dmg" -mountpoint "$mnt" -nobrowse -readonly
           codesign --verify --deep --strict --verbose=2 "$mnt/Clairlune.app"
+          for f in LICENSE-MIT LICENSE-APACHE NOTICE THIRD-PARTY-LICENSES.txt; do
+            test -s "$mnt/Clairlune.app/Contents/Resources/licenses/$f"
+          done
           hdiutil detach "$mnt"
       # Scoop installs apps from a zip it unpacks itself.
       - name: Portable zip
@@ -90,9 +101,25 @@ jobs:
         run: |
           $v = ((cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq 'clairlune').version
           $dir = New-Item -ItemType Directory -Force target/portable
-          Copy-Item target/${{ matrix.target }}/release/clairlune.exe, LICENSE-MIT, LICENSE-APACHE, NOTICE $dir
+          Copy-Item target/${{ matrix.target }}/release/clairlune.exe, LICENSE-MIT, LICENSE-APACHE, NOTICE, target/licenses/THIRD-PARTY-LICENSES.txt $dir
           Compress-Archive -Path "$dir/*" -DestinationPath "target/packages/clairlune_${v}_x64-portable.zip" -Force
-      - uses: actions/upload-artifact@v7
+      # The setup, as someone runs it: the licences are installed with the app,
+      # and removing it leaves nothing behind.
+      - name: Install and remove it
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem target/packages/*-setup.exe
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $dir = "$env:LOCALAPPDATA\Clairlune"
+          foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE', 'THIRD-PARTY-LICENSES.txt') {
+            if (-not (Get-Item "$dir\licenses\$f").Length) { throw "$f wasn't installed" }
+          }
+          Get-ChildItem $dir -Recurse -File | Format-Table Length, FullName
+          Start-Process -FilePath "$dir\uninstall.exe" -ArgumentList '/S' -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $dir) { Get-ChildItem $dir -Recurse; throw "removing it left files behind" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: clairlune-${{ matrix.name }}
           path: |
@@ -105,8 +132,8 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: packages
           merge-multiple: true
@@ -115,7 +142,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           if [[ "$GITHUB_REF" != refs/tags/v* ]]; then version=""; fi
           python3 scripts/package_manifests.py --artifacts packages --out manifests --strict ${version:+--version "$version"}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: clairlune-manifests
           path: manifests
@@ -126,8 +153,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [package, manifests]
     runs-on: ubuntu-latest
+    # The only job that writes: it makes the draft release.
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: clairlune-*
           path: packages
@@ -146,7 +176,7 @@ jobs:
           set -euo pipefail
           sha256sum -- *.exe *.zip *.dmg > SHA256SUMS
           cat SHA256SUMS
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             packages/*.exe

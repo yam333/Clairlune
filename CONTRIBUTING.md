@@ -40,6 +40,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo test --release -p clairlune-tests --test golden --test determinism
 cargo deny check
+python scripts/third_party.py --check
 python scripts/check_sprites.py
 ```
 

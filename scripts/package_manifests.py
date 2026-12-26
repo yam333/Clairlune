@@ -33,7 +33,9 @@ ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/yam333/Clairlune"
 SITE = "https://yam333.github.io/Clairlune/"
 DESC = "Procedural, animated ASCII-art desktop wallpapers"
-LICENSE = "MIT OR Apache-2.0"
+# The code, then the typefaces and the art, which are under their own terms.
+LICENSE = "MIT OR Apache-2.0 (code), OFL-1.1 (typefaces), CC BY 4.0 (art). The Clawd drawings are fan art and not under an open license"
+LICENSE_URL = f"{REPO}/blob/main/NOTICE"
 
 
 def workspace_version() -> str:
@@ -127,7 +129,10 @@ def scoop(v: str, base: str, h: dict[str, str], n: dict[str, str]) -> str:
         "version": v,
         "description": DESC,
         "homepage": SITE,
-        "license": LICENSE,
+        "license": {
+            "identifier": "MIT|Apache-2.0,OFL-1.1,CC-BY-4.0",
+            "url": LICENSE_URL,
+        },
         "notes": "Clairlune runs in the notification area (the square over a circle).",
         "architecture": {
             "64bit": {
@@ -184,7 +189,7 @@ PublisherUrl: https://github.com/yam333
 PackageName: Clairlune
 PackageUrl: {SITE}
 License: {LICENSE}
-LicenseUrl: {REPO}/blob/main/LICENSE-MIT
+LicenseUrl: {LICENSE_URL}
 ShortDescription: {DESC}
 Description: Clairlune makes a new procedural ASCII-art landscape for each monitor, with a small pixel-art character doing something in it, and can play it live behind the desktop icons.
 Moniker: clairlune

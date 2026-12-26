@@ -15,6 +15,21 @@ each release; the first published release starts the channels below.
 | `clairlune_<v>_winget.zip` | The winget manifests, for `winget install --manifest` until the package is in winget's catalog |
 | `SHA256SUMS` | The checksums of all of these, for `install.sh` |
 
+Each of them carries the licences: ours, NOTICE, and the licence texts of the
+libraries in that build (`scripts/third_party.py`, from what `cargo tree` says
+is linked in). They are in `licenses` in the install folder, in
+`Clairlune.app/Contents/Resources/licenses`, and next to the exe in the zip.
+To package by hand:
+
+```sh
+cargo build --release -p clairlune
+python scripts/third_party.py --target x86_64-pc-windows-msvc
+cargo packager --release -p clairlune
+```
+
+The actions in the workflows are locked to exact commits. Dependabot moves
+them, once a month.
+
 The `manifests` job then runs `scripts/package_manifests.py`, which hashes
 those files and writes every manifest below into the `clairlune-manifests`
 artifact. To make them by hand from downloaded installers:

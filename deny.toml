@@ -37,6 +37,12 @@ allow = [
     "BSL-1.0",
 ]
 confidence-threshold = 0.9
+# Our own crates that carry art or typefaces besides code (see NOTICE).
+exceptions = [
+    { crate = "clairlune", allow = ["CC-BY-4.0"] },
+    { crate = "clairlune-scene", allow = ["CC-BY-4.0", "LicenseRef-Clawd-fan-art"] },
+    { crate = "clairlune-sprites", allow = ["CC-BY-4.0", "LicenseRef-Clawd-fan-art"] },
+]
 
 [bans]
 multiple-versions = "warn"

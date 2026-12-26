@@ -20,6 +20,7 @@ on:
       - "crates/app/src/ui/view/catalog.rs"
       - "scripts/build_engine.py"
       - "scripts/build_site.py"
+      - "scripts/third_party.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -39,26 +40,29 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The sitemap's <lastmod> dates come from each source's last commit.
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: web
       - name: Build the engine (WebAssembly)
         run: python3 scripts/build_engine.py
+      - name: The licences of the libraries in the engine
+        run: python3 scripts/third_party.py --package clairlune-web --target wasm32-unknown-unknown --out site/licenses.txt
       - name: Build docs pages and sitemap
         run: python3 scripts/build_site.py
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         # GitHub sometimes can't find the upload a moment after it was made
         # ("No artifacts named github-pages"): wait, then deploy again.
         continue-on-error: true
@@ -67,7 +71,7 @@ jobs:
         run: sleep 45
       - id: deployment-retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
       - name: Ping IndexNow
         # Bing, Yandex, Seznam and Naver recrawl on this; a failure never fails the deploy.
         continue-on-error: true

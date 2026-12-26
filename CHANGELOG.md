@@ -8,6 +8,14 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Fixed
+
+- Every download comes with the licences of the libraries and typefaces inside
+  it. They are in the `licenses` folder where Clairlune is installed, inside
+  the Mac app, and on the website.
+- The packages say which licence covers what: the code, the typefaces and the
+  art.
+
 ## [0.37.4] - 2026-12-26
 
 ### Fixed

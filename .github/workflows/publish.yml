@@ -30,7 +30,7 @@ jobs:
       TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download the release's installers
         run: gh release download "$TAG" --dir packages --repo "$GITHUB_REPOSITORY"
@@ -38,7 +38,7 @@ jobs:
       - name: Write the manifests
         run: python3 scripts/package_manifests.py --artifacts packages --version "${TAG#v}" --out manifests --strict
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manifests-${{ env.TAG }}
           path: manifests

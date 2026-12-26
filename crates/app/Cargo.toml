@@ -5,7 +5,8 @@ version.workspace = true
 edition.workspace = true
 # egui 0.37 needs 1.95; the libraries and the CLI keep the workspace minimum.
 rust-version = "1.95"
-license.workspace = true
+# Our code, the typefaces and the icons (NOTICE).
+license = "(MIT OR Apache-2.0) AND OFL-1.1 AND CC-BY-4.0"
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
@@ -76,6 +77,16 @@ icons = [
     "packaging/icons/512@2x.png",
 ]
 out-dir = "../../target/packages"
+# The licences go wherever the app goes. The third-party file is written by
+#   python scripts/third_party.py --target <target>
+# before packaging (a missing file is skipped without a word, so the Release
+# workflow looks inside what it made).
+resources = [
+    { src = "LICENSE-MIT", target = "licenses/LICENSE-MIT" },
+    { src = "LICENSE-APACHE", target = "licenses/LICENSE-APACHE" },
+    { src = "NOTICE", target = "licenses/NOTICE" },
+    { src = "../../target/licenses/THIRD-PARTY-LICENSES.txt", target = "licenses/THIRD-PARTY-LICENSES.txt" },
+]
 binaries = [{ path = "clairlune", main = true }]
 formats = ["nsis", "dmg"]
 

@@ -14,3 +14,5 @@
 /site/sitemap.xml
 # Built by scripts/build_engine.py (the engine as WebAssembly)
 /site/engine/
+# Written by scripts/third_party.py in the Pages workflow
+/site/licenses.txt
