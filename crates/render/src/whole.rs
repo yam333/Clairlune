@@ -14,6 +14,12 @@ pub fn write_whole<T, E: From<io::Error>>(
     path: &Path,
     write: impl FnOnce(&mut BufWriter<File>) -> Result<T, E>,
 ) -> Result<T, E> {
+    let last = path.as_os_str().as_encoded_bytes().last();
+    if last.is_some_and(|&b| std::path::is_separator(b.into())) {
+        // Windows would make the file without the slash, and then not find it.
+        let why = "a file's name can't end with a slash";
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, why).into());
+    }
     let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
     let target = if link {
         // The file it points to, not the link. (One that points nowhere yet
@@ -154,6 +160,7 @@ mod tests {
         assert!(write_bytes(&dir, b"x").is_err(), "a folder");
         assert!(write_bytes(&dir.join("no").join("x"), b"x").is_err());
         assert!(write_bytes(Path::new(""), b"x").is_err());
+        assert!(write_bytes(&dir.join("x.png/"), b"x").is_err());
         assert_eq!(names(&dir), [long.as_str()]);
         let _ = fs::remove_dir_all(&dir);
     }
