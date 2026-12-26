@@ -4,7 +4,7 @@
 
 use super::style::{self, c, colors};
 use super::view::{
-    KeysTaken, Status, UiAction, empty_page, hairline, primary_button, quiet_button, segmented,
+    Status, UiAction, empty_page, hairline, keys_taken, primary_button, quiet_button, segmented,
     status_note, tile_columns, tile_rows,
 };
 use crate::library::{BuddyChoice, DisplayChoice, Item, ThemeChoice};
@@ -15,7 +15,7 @@ use std::path::Path;
 
 #[derive(Default)]
 pub struct LibraryState {
-    selected: Option<String>,
+    pub(super) selected: Option<String>,
     /// The selected item's name and tags while they're being edited.
     name_edit: String,
     tags_edit: String,
@@ -108,7 +108,7 @@ pub fn show(
     let (items, library_dir, uses, status) =
         (model.library, model.library_dir, model.uses, model.status);
     let t = colors(theme);
-    let keys = KeysTaken::now(ui.ctx());
+    let keys_taken = keys_taken(ui.ctx());
     // Forget a selection whose item is gone.
     if let Some(sel) = &st.selected
         && !items.iter().any(|i| &i.id == sel)
@@ -225,7 +225,9 @@ pub fn show(
             }
             let grid_cols = tile_columns(ui, THUMB_W);
             let mut scroll_to_sel = false;
-            if !keys.typing {
+            // Arrows move the focus when a control has it, and choose a
+            // wallpaper otherwise.
+            if !keys_taken {
                 let step = ui.input(|i| {
                     if i.key_pressed(egui::Key::ArrowRight) {
                         Some(1isize)
@@ -253,8 +255,7 @@ pub fn show(
                     };
                     st.select(filtered[next_idx]);
                     scroll_to_sel = true;
-                } else if !keys.focused
-                    && !st.confirm_delete
+                } else if !st.confirm_delete
                     && !status.busy
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     && let Some(sel) = &st.selected

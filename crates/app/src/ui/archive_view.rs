@@ -4,7 +4,7 @@
 
 use super::style::{self, c, colors};
 use super::view::{
-    KeysTaken, Status, UiAction, empty_page, hairline, primary_button, quiet_button, status_note,
+    Status, UiAction, empty_page, hairline, keys_taken, primary_button, quiet_button, status_note,
     tile_columns, tile_rows,
 };
 use crate::archive::Entry;
@@ -15,7 +15,7 @@ use std::path::Path;
 
 #[derive(Default)]
 pub struct ArchiveState {
-    selected: Option<String>,
+    pub(super) selected: Option<String>,
     query: String,
     confirm_delete: bool,
     thumbs: super::Thumbs,
@@ -118,7 +118,7 @@ pub fn show(
     actions: &mut Vec<UiAction>,
 ) {
     let t = colors(theme);
-    let keys = KeysTaken::now(ui.ctx());
+    let keys_taken = keys_taken(ui.ctx());
     if let Some(sel) = &st.selected
         && !m.entries.iter().any(|e| &e.name == sel)
     {
@@ -216,7 +216,9 @@ pub fn show(
             }
             let grid_cols = tile_columns(ui, THUMB_W);
             let mut scroll_to_sel = false;
-            if !keys.typing {
+            // Arrows move the focus when a control has it, and choose a
+            // wallpaper otherwise.
+            if !keys_taken {
                 let step = ui.input(|i| {
                     if i.key_pressed(egui::Key::ArrowRight) {
                         Some(1isize)
@@ -244,8 +246,7 @@ pub fn show(
                     };
                     st.select(&newest_first[next_idx].name);
                     scroll_to_sel = true;
-                } else if !keys.focused
-                    && !st.confirm_delete
+                } else if !st.confirm_delete
                     && !m.status.busy
                     && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     && let Some(sel) = &st.selected

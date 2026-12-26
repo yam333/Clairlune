@@ -49,7 +49,7 @@ const INSPECTOR_W: f32 = 304.0;
 #[derive(Default)]
 pub struct TimelineState {
     /// The selected slot, as (day, index) with days counted as shown.
-    selected: Option<(usize, usize)>,
+    pub(super) selected: Option<(usize, usize)>,
     /// A slot start being dragged: (day, index, start so far).
     drag: Option<(usize, usize, u16)>,
     /// Earlier versions for Undo, the latest last.

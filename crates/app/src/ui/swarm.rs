@@ -1017,8 +1017,37 @@ impl Desk {
             repeat: false,
             modifiers,
         };
+        let arrow = matches!(
+            key,
+            Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight
+        );
+        let (focus, chosen) = (self.focus(at), self.chosen(at));
         self.frame(at, vec![Event::ModifiersChanged(modifiers), e(true)]);
         self.frame(at, vec![e(false), Event::ModifiersChanged(Modifiers::NONE)]);
+        // An arrow moves the focus or changes something, never both.
+        if arrow && focus.is_some() && self.focus(at) != focus {
+            let now = self.chosen(at);
+            if now != chosen {
+                self.wrong(at, format!("{key:?} moved the focus and changed something"));
+            }
+        }
+    }
+
+    fn focus(&self, at: usize) -> Option<egui::Id> {
+        self.screens[at].ctx.memory(|m| m.focused())
+    }
+
+    /// What is chosen in a window: what arrows can change.
+    fn chosen(&self, at: usize) -> String {
+        let s = &self.screens[at];
+        format!(
+            "{:?} {:?} {:?} {:?} {:?}",
+            s.library.selected,
+            s.archive.selected,
+            s.timeline.selected,
+            s.ascii.config,
+            self.settings
+        )
     }
 
     fn world(&mut self) {
@@ -1405,6 +1434,56 @@ fn enter_in_a_text_box_only_ends_the_typing() {
     assert!(desk.problems.is_empty(), "{:?}", desk.problems);
     assert!(desk.items[0].name.contains('!'));
     assert!(!desk.reached.contains_key("ApplyLibrary"));
+}
+
+/// Tabs to a control in a window.
+fn tab_to(desk: &mut Desk, at: usize, role: egui::Role, label: &str) {
+    for _ in 0..80 {
+        desk.press_key(at, Key::Tab, Modifiers::NONE);
+        let s = &desk.screens[at];
+        if desk
+            .focus(at)
+            .and_then(|id| s.name(id))
+            .is_some_and(|n| n.role == role && n.label == label)
+        {
+            return;
+        }
+    }
+    panic!("Tab never gets to {role:?} {label:?}");
+}
+
+#[test]
+fn arrows_on_a_slider_move_it_and_stay_there() {
+    let mut desk = tidy();
+    desk.screens[4].size = vec2(1200.0, 800.0);
+    desk.screens[4].ascii.config.columns = 110;
+    for _ in 0..4 {
+        desk.frame(4, vec![]);
+    }
+    tab_to(&mut desk, 4, egui::Role::Slider, "Columns");
+    for _ in 0..3 {
+        desk.press_key(4, Key::ArrowRight, Modifiers::NONE);
+    }
+    desk.press_key(4, Key::ArrowDown, Modifiers::NONE);
+    assert_eq!(desk.screens[4].ascii.config.columns, 112);
+    assert!(desk.problems.is_empty(), "{:?}", desk.problems);
+}
+
+#[test]
+fn arrows_on_a_focused_button_leave_the_chosen_wallpaper_alone() {
+    let mut desk = tidy();
+    settle(&mut desk);
+    let tile = find(&desk.screens[1], egui::Role::Button, "Item 0");
+    desk.click(1, tile, PointerButton::Primary, 1);
+    settle(&mut desk);
+    // Nothing has the focus yet: arrows choose.
+    desk.press_key(1, Key::ArrowRight, Modifiers::NONE);
+    let chosen = desk.screens[1].library.selected.clone();
+    assert_eq!(chosen.as_ref(), Some(&desk.items[1].id));
+    tab_to(&mut desk, 1, egui::Role::Button, "Item 0");
+    desk.press_key(1, Key::ArrowRight, Modifiers::NONE);
+    assert_eq!(desk.screens[1].library.selected, chosen);
+    assert!(desk.problems.is_empty(), "{:?}", desk.problems);
 }
 
 #[test]

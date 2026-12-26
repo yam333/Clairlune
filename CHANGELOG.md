@@ -32,8 +32,9 @@ Windows
 
 - Controls and labels no longer end up past the edge of a window that is small
   or zoomed in. Zooming stops where a page would no longer fit.
-- Enter does one thing at a time in the Library and the Archive, and never
-  uses a wallpaper while you type its name.
+- Enter and the arrow keys do one thing at a time in the Library and the
+  Archive, and Enter never uses a wallpaper while you type its name.
+- Arrow keys on a slider in Image to ASCII no longer jump to another control.
 - Pictures and letters can't go missing in a window that was hidden, and
   memory they used is given back.
 - Rotation says "a new scene only on demand" when that is what it does.

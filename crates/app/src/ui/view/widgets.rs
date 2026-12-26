@@ -629,23 +629,12 @@ pub(crate) fn tile_rows<T>(
     });
 }
 
-/// What the keyboard is busy with as a frame starts. A text box that Enter
-/// ends, or a button it presses, has let go of the key's meaning by the time
-/// the rest of the window looks: asked then, the same Enter would also use
-/// the chosen wallpaper.
-#[derive(Clone, Copy)]
-pub(crate) struct KeysTaken {
-    pub typing: bool,
-    pub focused: bool,
-}
-
-impl KeysTaken {
-    pub fn now(ctx: &egui::Context) -> KeysTaken {
-        KeysTaken {
-            typing: ctx.text_edit_focused(),
-            focused: ctx.memory(|m| m.focused()).is_some(),
-        }
-    }
+/// Whether the keyboard is some control's, asked as a frame starts. A text
+/// box that Enter ends, or a button it presses, has let go of the key's
+/// meaning by the time the rest of the window looks: asked then, the same
+/// Enter would also use the chosen wallpaper.
+pub(crate) fn keys_taken(ctx: &egui::Context) -> bool {
+    ctx.memory(|m| m.focused()).is_some()
 }
 
 /// [`segmented`], or a drop-down list where the options don't fit beside

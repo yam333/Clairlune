@@ -902,6 +902,17 @@ fn studio_slider(
         }
     }
     if resp.has_focus() {
+        // The arrows are the slider's: they don't also move the focus on.
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                resp.id,
+                egui::EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            );
+        });
         let delta = ui.input(|i| {
             let mut d = 0.0;
             if i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowUp) {
