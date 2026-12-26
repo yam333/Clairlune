@@ -629,6 +629,46 @@ class Hands:
         self.press(now, "About")
         self.window("Settings: About")
 
+    def put_on(self, title, screen):
+        """A window dragged to a screen by its title bar."""
+        for _ in range(3):
+            w = self.window(title)
+            x, y, r, b = w.rect
+            ax, ay, ar, ab = screen.area
+            if ax <= (x + r) / 2 < ar and ay <= (y + b) / 2 < ab:
+                return w
+            system.raise_window(w)
+            hold = (x + (r - x) * 0.6, y + system.TITLE)
+            to = (min(ax + 40 + hold[0] - x, ar - 60), ay + 40)
+            system.drag([hold, ((hold[0] + to[0]) / 2, (hold[1] + to[1]) / 2), to])
+            time.sleep(1.5)
+        raise Skip(f"{title} doesn't go to that screen")
+
+    def front_across_screens(self):
+        """What's picked in the menu comes to the front, also when it's on
+        another screen than the rest of the windows."""
+        if len(system.screens()) < 2:
+            raise Skip("one screen")
+        self.close_windows()
+        one, other = self.rng.sample(system.screens(), 2)
+        self.did.append(f"  Settings on {other.name}, Image to ASCII on {one.name}")
+        self.open_settings("General")
+        self.put_on("Clairlune Settings", other)
+        self.ascii_window()
+        self.put_on("Image to ASCII", one)
+        for title, pick in [("Clairlune Settings", "Settings\u2026")] * 3 + [("Settings: About", "About Clairlune")]:
+            w = self.window("Clairlune Settings")
+            system.raise_window(w)
+            system.hide(w)
+            wait("Settings out of the way", lambda: not system.in_front(w), 8)
+            self.choose(pick)
+            w = self.window(title)
+            wait(f"{pick} in front of Image to ASCII", lambda: system.in_front(w), 5)
+            # And it stays there.
+            time.sleep(1.5)
+            if not system.in_front(w):
+                raise Wrong(f"{pick} came to the front and left it again")
+
     def minimize(self):
         w = self.open_settings("General")
         system.hide(w)
@@ -857,7 +897,7 @@ class Hands:
             self.save, self.save, self.look_at_the_menu, self.menu_by_accessibility, self.menu_from_behind, self.open_from_menu,
             self.one_monitor, self.quit_and_come_back, self.second_start, self.pick_folder, self.pick_folder,
             self.pick_image, self.pick_image, self.close_under_picker, self.openings, self.drag_window,
-            self.drag_window, self.resize_window, self.minimize, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
+            self.drag_window, self.resize_window, self.minimize, self.front_across_screens, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
             self.screens, self.screens_with_menu_open, self.spread, self.displays_sleep, self.the_clock,
             self.desktop_restarts, self.alt_tap,
         ]  # fmt: skip
