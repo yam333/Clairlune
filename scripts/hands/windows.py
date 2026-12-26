@@ -798,7 +798,11 @@ def file_in_folder(path):
         time.sleep(0.5)
         for h in tops(kind="CabinetWClass"):
             u.SetWindowPos(W.HWND(h), None, 0, 0, 640, 480, 0x14)
-            for c in look(h):
+            try:
+                inside = look(h)
+            except Gone:
+                continue  # Not done opening.
+            for c in inside:
                 if c.role == "listitem" and c.name.split(".")[0] == path.name.split(".")[0] and c.rect[2] > c.rect[0]:
                     time.sleep(0.5)
                     c = next((x for x in look(h) if x.role == "listitem" and x.name == c.name), c)

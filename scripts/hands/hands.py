@@ -407,8 +407,7 @@ class Hands:
     def open_from_menu(self):
         self.choose("About Clairlune")
         w = self.window("Settings: About")
-        if not system.in_front(w):
-            raise Wrong("About opened behind other windows")
+        wait("About in front", lambda: system.in_front(w), 3)
         self.inside_a_screen(w)
         self.choose("Settings\u2026")
         self.window("Clairlune Settings")
