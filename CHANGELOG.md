@@ -8,6 +8,32 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+## [0.39.0] - 2027-01-02
+
+### Added
+
+- New landscapes: saguaros, stone heads, sea stacks, a vineyard, a ringed
+  planet, a suspension bridge, an alpine village, a night market, a shipwreck
+  and a rocket pad.
+- A third look, Engraved: ruled skies and hatched land, like an old print.
+- Clawd stands under an umbrella in the rain, waves sparklers, chops wood, spins
+  a hula hoop, plays the bongos, solves a puzzle cube, lifts weights, hunts for
+  treasure with a metal detector, skateboards and plays with a yo-yo.
+- New weather: hail, downpours, gusts of wind, geese, starlings, bees, moths,
+  hot-air balloons, sunbeams and searchlights.
+- New colours: Monokai, One Dark, Ayu, Zenburn, Synthwave, Flexoki, Blueprint,
+  Sepia, Ink and LCD.
+- New letters: binary, Greek, Cyrillic, arrows, maths, circles, tiles, cross
+  stitch, pipes and APL.
+- In Settings > Content, hold the mouse button and drag over landscapes,
+  activities, weather, colours or letters to turn several on or off at once.
+
+### Changed
+
+- Landscapes in Settings come in groups that fold open and shut.
+- With more to pick from, some seeds now come with another scene. Saved
+  wallpapers stay as they are.
+
 ## [0.38.0] - 2027-01-02
 
 ### Added
@@ -927,7 +953,8 @@ clairlune-cli
 - The same calm pace at every smoothness; Direct3D 11 live wallpapers on
   Windows that copy only what changed; windows give their memory back.
 
-[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/yam333/Clairlune/releases/tag/v0.39.0
 [0.38.0]: https://github.com/yam333/Clairlune/releases/tag/v0.38.0
 [0.37.5]: https://github.com/yam333/Clairlune/releases/tag/v0.37.5
 [0.37.4]: https://github.com/yam333/Clairlune/releases/tag/v0.37.4
