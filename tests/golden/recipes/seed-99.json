@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "snowballs",
-  "archetype": "snowfield",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "chess",
+  "archetype": "alpine_village",
   "light_tod": "noon",
-  "dark_tod": "dusk",
+  "dark_tod": "deep_dusk",
   "platform": "ice_shelf",
   "props": [
-    "snowman"
+    "chess_table"
   ],
-  "weather": "spindrift",
+  "weather": "none",
   "composition": {
     "horizon_pm": 571,
     "focus_x_pm": 505,

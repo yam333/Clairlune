@@ -5,10 +5,11 @@
 use crate::palette::{PaletteFamily, Theme};
 use crate::particles::{Emitter, Particle};
 use crate::placeholder::{
-    BASKET, BOOK_CLOSED, BUCKET, CAMERA_TRIPOD, CAMP_STOVE, CAMPFIRE, CHESS_TABLE,
-    CLAWD_PLACEHOLDER, COFFEE_MUG, EASEL, FALLEN_HAT, FLOWER_POTS, FOX, GUITAR_REST, KITE_REST,
-    LANTERN, LAPTOP, LOG_SEAT, MUSIC_STAND, PICNIC_BASKET, PRACTICE_WALL, PixelMap, SANDCASTLE,
-    SKIS_REST, SNOWMAN, SPELLBOOK, STONE_PILE, TELESCOPE, YARN_BASKET, YOGA_MAT,
+    BARBELL, BASKET, BONGOS, BOOK_CLOSED, BUCKET, CAMERA_TRIPOD, CAMP_STOVE, CAMPFIRE, CHESS_TABLE,
+    CHOPPING_BLOCK, CLAWD_PLACEHOLDER, COFFEE_MUG, EASEL, FALLEN_HAT, FLOWER_POTS, FOX,
+    GUITAR_REST, HOOP_REST, KITE_REST, LANTERN, LAPTOP, LOG_SEAT, MUSIC_STAND, PICNIC_BASKET,
+    PRACTICE_WALL, PUZZLE_CUBE, PixelMap, SANDCASTLE, SKATEBOARD, SKIS_REST, SNOWMAN, SPELLBOOK,
+    STONE_PILE, TELESCOPE, TREASURE_CHEST, UMBRELLA_REST, YARN_BASKET, YOGA_MAT,
 };
 use crate::recipe::TimeOfDay;
 
@@ -204,6 +205,14 @@ pub enum SpriteKind {
     Fox,
     Laptop,
     YarnBasket,
+    UmbrellaRest,
+    ChoppingBlock,
+    Bongos,
+    Barbell,
+    TreasureChest,
+    Skateboard,
+    HoopRest,
+    PuzzleCube,
 }
 
 impl SpriteKind {
@@ -214,7 +223,7 @@ impl SpriteKind {
 
     /// Every kind, so palettes can reserve all sprite colours up front. New
     /// kinds go at the end.
-    pub const ALL: [SpriteKind; 29] = [
+    pub const ALL: [SpriteKind; 37] = [
         SpriteKind::Character,
         SpriteKind::Campfire,
         SpriteKind::LogSeat,
@@ -244,6 +253,14 @@ impl SpriteKind {
         SpriteKind::Fox,
         SpriteKind::Laptop,
         SpriteKind::YarnBasket,
+        SpriteKind::UmbrellaRest,
+        SpriteKind::ChoppingBlock,
+        SpriteKind::Bongos,
+        SpriteKind::Barbell,
+        SpriteKind::TreasureChest,
+        SpriteKind::Skateboard,
+        SpriteKind::HoopRest,
+        SpriteKind::PuzzleCube,
     ];
 
     /// Layout box in sprite pixels. The character's box is the drawn art's
@@ -286,6 +303,14 @@ impl SpriteKind {
             SpriteKind::Fox => &FOX,
             SpriteKind::Laptop => &LAPTOP,
             SpriteKind::YarnBasket => &YARN_BASKET,
+            SpriteKind::UmbrellaRest => &UMBRELLA_REST,
+            SpriteKind::ChoppingBlock => &CHOPPING_BLOCK,
+            SpriteKind::Bongos => &BONGOS,
+            SpriteKind::Barbell => &BARBELL,
+            SpriteKind::TreasureChest => &TREASURE_CHEST,
+            SpriteKind::Skateboard => &SKATEBOARD,
+            SpriteKind::HoopRest => &HOOP_REST,
+            SpriteKind::PuzzleCube => &PUZZLE_CUBE,
         }
     }
 }

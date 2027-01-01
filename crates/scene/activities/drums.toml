@@ -1,0 +1,45 @@
+# Drumming on a pair of bongos: an easy beat, now and then a roll, notes
+# drifting up.
+id = "drums"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "indoor"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk", "night"]
+weather = ["none", "stars", "fireflies", "birds", "leaves", "shooting_stars", "confetti"]
+
+[motion]
+type = "stationary"
+
+[props.lantern]
+attach = "either_side"
+
+[animation]
+start = "play"
+
+[animation.states.play]
+loop = true
+dwell_s = [4, 8]
+next = { roll = 0.6, pause = 0.4 }
+
+[animation.states.roll]
+loop = true
+dwell_s = [1.5, 3]
+next = { play = 0.6, pause = 0.4 }
+
+[animation.states.pause]
+loop = true
+dwell_s = [1.5, 3]
+next = { play = 1.0 }
+
+[[effects]]
+type = "particles"
+preset = "notes"
+at = "head"
+states = ["play", "roll"]
+
+[gif]
+loop_script = ["play", "roll", "pause"]
+
+[unattended]
+props = ["bongos"]

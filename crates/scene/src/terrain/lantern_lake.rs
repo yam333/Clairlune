@@ -28,7 +28,7 @@ const HILLS: Layer = Layer {
 };
 
 /// Where the water begins, below the horizon.
-const WATER_LINE: f64 = -0.035;
+pub(crate) const WATER_LINE: f64 = -0.035;
 
 const PAGODA: [&str; 10] = [
     "    ^    ",

@@ -19,8 +19,9 @@ pub const EMPTY: u8 = 0;
 /// or each one swapped for a character of a like shape and weight. The swap
 /// happens when glyphs are rasterized, so everything that draws glyphs
 /// (land, sky, weather, embers) takes the set.
-pub const LETTERS: [&str; 7] = [
-    "text", "braille", "blocks", "lines", "kana", "shapes", "hex",
+pub const LETTERS: [&str; 17] = [
+    "text", "braille", "blocks", "lines", "kana", "shapes", "hex", "binary", "greek", "cyrillic",
+    "arrows", "maths", "circles", "tiles", "stitches", "pipes", "apl",
 ];
 
 /// The characters glyph ids stand for in a letter set (unknown: `text`).
@@ -32,6 +33,16 @@ pub fn letters(set: &str) -> [char; GLYPHS.len()] {
         "kana" => KANA,
         "shapes" => SHAPES,
         "hex" => HEX,
+        "binary" => BINARY,
+        "greek" => GREEK,
+        "cyrillic" => CYRILLIC,
+        "arrows" => ARROWS,
+        "maths" => MATHS,
+        "circles" => CIRCLES,
+        "tiles" => TILES,
+        "stitches" => STITCHES,
+        "pipes" => PIPES,
+        "apl" => APL,
         _ => GLYPHS,
     }
 }
@@ -71,6 +82,66 @@ const SHAPES: [char; GLYPHS.len()] = [
 const HEX: [char; GLYPHS.len()] = [
     ' ', '1', '7', '7', '1', 'A', '0', 'E', 'C', 'D', '1', '0', 'A', '0', 'F', 'B', '8', '8', '4',
     'A', '2', '1', 'C', 'F', '3', '7', 'D', '9', '5', 'C', '1', '6', '1', '7', 'C', 'E', 'B', '8',
+];
+
+/// Binary: ones and noughts, small ones for the faint marks.
+const BINARY: [char; GLYPHS.len()] = [
+    ' ', '¹', '₀', '1', '1', '1', '₁', '0', '1', '1', '₀', '0', '1', '0', '0', '1', '0', '0', '1',
+    '⁰', '₀', '¹', '₁', '0', '₁', '⁰', 'd', 'J', '₀', '₁', '1', '0', '₁', '₀', '1', '1', '0', '0',
+];
+
+/// Greek letters by weight.
+const GREEK: [char; GLYPHS.len()] = [
+    ' ', 'ʹ', 'τ', 'γ', 'ι', 'λ', '·', 'Ξ', 'ε', 'σ', 'ϊ', 'ο', 'χ', 'Θ', 'Ψ', 'Χ', 'Φ', 'Ω', 'ψ',
+    'Λ', 'ω', '΄', 'ι', 'ξ', 'ς', '΅', 'd', 'J', 'π', 'ν', 'Ι', 'δ', '·', 'ι', 'α', 'Π', 'Φ', 'Ω',
+];
+
+/// Cyrillic letters by weight.
+const CYRILLIC: [char; GLYPHS.len()] = [
+    ' ', '’', 'г', 'л', 'І', 'ч', '.', 'з', 'є', 'э', 'ї', 'о', 'х', 'О', 'Ж', 'Х', 'Ф', 'Щ', 'т',
+    'Л', 'м', '‘', ',', 'ж', 'ј', '”', 'd', 'J', 'ш', 'у', 'І', 'ю', '·', 'ь', 'и', 'П', 'Ф', 'Щ',
+];
+
+/// Arrows, each the way its stroke goes.
+const ARROWS: [char; GLYPHS.len()] = [
+    ' ', '·', '→', '↗', '↑', '↘', '·', '⇒', '⇐', '⇒', '↓', '↔', '⇞', '⇔', '⇑', '⇟', '⇛', '⤖', '↣',
+    '⇧', '↝', '·', '·', '↠', '↓', '¨', 'd', 'J', '→', '↓', '↑', '➔', '·', '→', '➔', '⇒', '⇛', '⇑',
+];
+
+/// Mathematical signs.
+const MATHS: [char; GLYPHS.len()] = [
+    ' ', '′', '−', '∕', '∣', '\\', '·', '≡', '≪', '≫', '∶', '∘', '×', '⊙', '⊞', '⊠', '⊗', '⊛', '±',
+    '∧', '≈', '′', '·', '⋆', '∵', '″', 'd', 'J', '∸', '∨', '∫', '∑', '·', '∘', '∷', '≡', '⊗', '⊠',
+];
+
+/// Circles: dots, rings and discs.
+const CIRCLES: [char; GLYPHS.len()] = [
+    ' ', '·', '◦', '◔', '○', '◕', '·', '◎', '○', '○', '•', '○', '◌', '◎', '●', '◉', '●', '●', '◎',
+    '◦', '◦', '·', '·', '◉', '•', '•', 'd', 'J', '◦', '◦', '○', '●', '·', '◦', '•', '○', '◉', '●',
+];
+
+/// Tiles: squares, empty, halved and full.
+const TILES: [char; GLYPHS.len()] = [
+    ' ', '▫', '▫', '◩', '◧', '◪', '·', '▪', '◧', '◨', '▫', '□', '◫', '⊡', '■', '⊠', '■', '■', '⊞',
+    '▪', '▫', '·', '·', '⊟', '▫', '▫', 'd', 'J', '▪', '▫', '◨', '◩', '·', '▫', '▪', '□', '⊞', '■',
+];
+
+/// Cross stitch: small crosses to big ones.
+const STITCHES: [char; GLYPHS.len()] = [
+    ' ', '·', '+', '/', '╎', '\\', '·', '×', '×', '×', '×', '×', 'x', 'X', '╳', 'X', '╳', '╳', '+',
+    '×', '×', '·', '·', '✕', '×', '×', 'd', 'J', '+', '×', '+', '✕', '·', '×', 'x', '✕', 'X', '╳',
+];
+
+/// Pipes: double lines, bends and joints.
+const PIPES: [char; GLYPHS.len()] = [
+    ' ', '╵', '═', '╝', '║', '╚', '·', '╦', '╣', '╠', '╎', '╗', '╬', '╔', '╬', '╩', '╬', '╋', '╬',
+    '╨', '╌', '╵', '╷', '╬', '╻', '╹', 'd', 'J', '═', '╥', '║', '╬', '·', '╌', '═', '╦', '╬', '╋',
+];
+
+/// APL's signs.
+const APL: [char; GLYPHS.len()] = [
+    ' ', '¨', '⊣', '⌿', '⌶', '⍀', '·', '⌸', '⍃', '⍄', '⍪', '⍤', '⍉', '⌽', '⌹', '⍟', '⍞', '⍟', '⍋',
+    '⍙', '⍨', '¨', '⍳', '⍟', '⍮', '¨', 'd', 'J', '⍳', '⍒', '⍕', '⍢', '·', '⍳', '⍤', '⌸', '⌽', '⌹',
 ];
 
 /// Index of `c` in [`GLYPHS`]. Panics at compile time if it is missing.

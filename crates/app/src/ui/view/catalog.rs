@@ -4,18 +4,26 @@
 /// Filter items: id, short label, and what limits it (shown on hover).
 pub(crate) type Item = (&'static str, &'static str, &'static str);
 
+/// A group of a long list: its name and its items' ids.
+pub(crate) type Group = (&'static str, &'static [&'static str]);
+
 /// The looks, by their ids in the recipe.
-pub(crate) const LOOKS: [Item; 2] = [
+pub(crate) const LOOKS: [Item; 3] = [
     ("line", "Line art", "The land in strokes of text"),
     (
         "dither",
         "Dithered",
         "Light and dark masses of dots and bars",
     ),
+    (
+        "engraved",
+        "Engraved",
+        "Ruled skies and hatched land, like an old print",
+    ),
 ];
 
 /// The palettes, by their ids in the recipe.
-pub(crate) const PALETTES: [Item; 12] = [
+pub(crate) const PALETTES: [Item; 22] = [
     ("classic", "Clairlune", ""),
     ("nord", "Nord", ""),
     ("gruvbox", "Gruvbox", ""),
@@ -28,10 +36,20 @@ pub(crate) const PALETTES: [Item; 12] = [
     ("everforest", "Everforest", ""),
     ("kanagawa", "Kanagawa", ""),
     ("dracula", "Dracula", ""),
+    ("monokai", "Monokai", ""),
+    ("one_dark", "One Dark", ""),
+    ("ayu", "Ayu", ""),
+    ("zenburn", "Zenburn", ""),
+    ("synthwave", "Synthwave", ""),
+    ("flexoki", "Flexoki", ""),
+    ("blueprint", "Blueprint", ""),
+    ("sepia", "Sepia", ""),
+    ("ink", "Ink", ""),
+    ("lcd", "LCD", ""),
 ];
 
 /// The letter sets, by their ids in the recipe.
-pub(crate) const LETTERS: [Item; 7] = [
+pub(crate) const LETTERS: [Item; 17] = [
     ("text", "Text", ""),
     ("braille", "Braille", ""),
     ("blocks", "Blocks", ""),
@@ -39,6 +57,16 @@ pub(crate) const LETTERS: [Item; 7] = [
     ("kana", "Kana", ""),
     ("shapes", "Shapes", ""),
     ("hex", "Hex", ""),
+    ("binary", "Binary", ""),
+    ("greek", "Greek", ""),
+    ("cyrillic", "Cyrillic", ""),
+    ("arrows", "Arrows", ""),
+    ("maths", "Maths", ""),
+    ("circles", "Circles", ""),
+    ("tiles", "Tiles", ""),
+    ("stitches", "Cross stitch", ""),
+    ("pipes", "Pipes", ""),
+    ("apl", "APL", ""),
 ];
 
 /// The zooms, by their ids in the recipe.
@@ -52,7 +80,7 @@ pub(crate) const ZOOMS: [Item; 3] = [
     ("vast", "Vast", "Clawd tiny in a huge landscape"),
 ];
 
-pub(crate) const LANDSCAPES: [Item; 47] = [
+pub(crate) const LANDSCAPES: [Item; 57] = [
     ("canyon", "Canyon", ""),
     ("mountains", "Mountains", ""),
     ("forest", "Forest", ""),
@@ -176,9 +204,145 @@ pub(crate) const LANDSCAPES: [Item; 47] = [
         "A village in the trees, rope bridges",
     ),
     ("funfair", "Funfair", "A big wheel, a coaster and tents"),
+    ("saguaros", "Saguaros", "A valley of giant cacti"),
+    (
+        "stone_heads",
+        "Stone heads",
+        "Old faces on a slope by the sea",
+    ),
+    (
+        "sea_stacks",
+        "Sea arches",
+        "A cliff with a great arch worn through it",
+    ),
+    ("vineyard", "Vineyard", "Rows of vines, a villa on the hill"),
+    (
+        "ringed_planet",
+        "Ringed planet",
+        "Another world under a banded giant",
+    ),
+    (
+        "suspension_bridge",
+        "Suspension bridge",
+        "Two towers over a strait, the far city lit",
+    ),
+    (
+        "alpine_village",
+        "Mountain village",
+        "Snowy roofs under the peaks",
+    ),
+    ("night_market", "Night market", "Stalls and paper lanterns"),
+    ("shipwreck", "Shipwreck", "An old ship aground on the beach"),
+    (
+        "rocket_pad",
+        "Rocket pad",
+        "A rocket by its tower, ready to go",
+    ),
 ];
 
-pub(crate) const ACTIVITIES: [Item; 45] = [
+/// The landscapes by kind, each in one group.
+pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
+    (
+        "Mountains",
+        &[
+            "mountains",
+            "canyon",
+            "volcano",
+            "fjord",
+            "waterfall",
+            "observatory",
+            "viaduct",
+            "rice_terraces",
+            "cave",
+            "crystals",
+        ],
+    ),
+    (
+        "Woods",
+        &[
+            "forest",
+            "bamboo",
+            "great_tree",
+            "mushrooms",
+            "treehouses",
+            "swamp",
+            "shrine",
+        ],
+    ),
+    (
+        "Fields",
+        &[
+            "meadow",
+            "countryside",
+            "sunflowers",
+            "windmills",
+            "savanna",
+            "standing_stones",
+            "stone_heads",
+            "vineyard",
+        ],
+    ),
+    (
+        "Water",
+        &[
+            "lake",
+            "shore",
+            "islands",
+            "lighthouse",
+            "harbour",
+            "lantern_lake",
+            "sea_stacks",
+            "shipwreck",
+        ],
+    ),
+    (
+        "Desert",
+        &["desert", "oasis", "pyramids", "salt_flats", "saguaros"],
+    ),
+    (
+        "Snow",
+        &["snowfield", "icebergs", "hot_springs", "alpine_village"],
+    ),
+    (
+        "Town",
+        &[
+            "city_rooftops",
+            "interior",
+            "castle",
+            "funfair",
+            "zen_garden",
+            "greenhouse",
+            "ruins",
+            "suspension_bridge",
+            "night_market",
+        ],
+    ),
+    (
+        "Sky and space",
+        &[
+            "night_sky",
+            "lunar",
+            "sky_islands",
+            "wizard_tower",
+            "ringed_planet",
+            "rocket_pad",
+        ],
+    ),
+];
+
+/// Which of [`LANDSCAPE_GROUPS`] are open: the first, to begin with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenGroups(pub(crate) [bool; LANDSCAPE_GROUPS.len()]);
+
+impl Default for OpenGroups {
+    fn default() -> Self {
+        let mut open = [false; LANDSCAPE_GROUPS.len()];
+        open[0] = true;
+        OpenGroups(open)
+    }
+}
+
+pub(crate) const ACTIVITIES: [Item; 55] = [
     ("warm_hands", "Campfire", "Warming hands by a fire"),
     ("stroll", "Strolling", ""),
     ("stargaze", "Stargazing", "Night only"),
@@ -252,11 +416,29 @@ pub(crate) const ACTIVITIES: [Item; 45] = [
     ),
     ("paper_planes", "Paper planes", "Folded and thrown, daytime"),
     ("knit", "Knitting", "A long striped scarf"),
+    ("umbrella", "Umbrella", "Out in the rain"),
+    ("sparklers", "Sparklers", "Light drawn in the dark"),
+    ("chop_wood", "Chopping wood", "An axe, a block and a log"),
+    ("hula_hoop", "Hula hoop", "Round and round, daytime"),
+    ("drums", "Drums", "A beat on the bongos"),
+    (
+        "puzzle_cube",
+        "Puzzle cube",
+        "Turn by turn until it's solved",
+    ),
+    ("lift_weights", "Weights", "A barbell overhead, daytime"),
+    (
+        "treasure_hunt",
+        "Treasure hunt",
+        "A metal detector on the sand",
+    ),
+    ("skateboard", "Skateboarding", "Jumps and flips, daytime"),
+    ("yo_yo", "Yo-yo", "Down, up and round the world"),
 ];
 
 /// Weather that shows as particles. Clear weather ("none", "stars") is
 /// always allowed so every scene has something to fall back to.
-pub(crate) const WEATHER: [Item; 31] = [
+pub(crate) const WEATHER: [Item; 41] = [
     ("snow", "Snow", ""),
     ("rain", "Rain", ""),
     ("fireflies", "Fireflies", ""),
@@ -296,5 +478,19 @@ pub(crate) const WEATHER: [Item; 31] = [
     ("rainbow", "Rainbow", "By day, after the rain"),
     ("aurora", "Aurora", "Northern lights after dark"),
     ("dust_devil", "Dust devil", "Spinning over dry land"),
+    ("hail", "Hail", "Hopping where it lands"),
+    ("downpour", "Downpour", "Rain coming down hard"),
+    ("gusts", "Gusts", "The wind in long curls"),
+    ("geese", "Geese", "In a V by day"),
+    ("starlings", "Starlings", "One great turning flock"),
+    ("bees", "Bees", "About the flowers by day"),
+    ("moths", "Moths", "Fluttering after dark"),
+    ("balloons", "Balloons", "Hot-air balloons far off by day"),
+    ("sunbeams", "Sunbeams", "Shafts of light by day"),
+    (
+        "searchlights",
+        "Searchlights",
+        "Sweeping the sky after dark",
+    ),
 ];
 pub(crate) const CLEAR_WEATHER: [&str; 2] = ["none", "stars"];

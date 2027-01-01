@@ -22,6 +22,7 @@ Clawd is geometric (a block body, eye blocks, stub arms, four legs), so the art 
 |---|---|---|
 | `facing` | `front`, `side` (side faces right; the engine mirrors for left) | skiing, hiking, tennis, walking |
 | `lift` / `crouch` | body up or down; legs stretch or bend to keep the feet planted | breathing, jumping, skiing |
+| `raise` | the whole character off the ground, feet and all | jumping, skateboarding |
 | `lean` | upper body shifted forward or back by n px | skiing, running, pushing |
 | `sit` | body lowered onto a seat; legs forward or hidden | chess, reading, fishing |
 | `eyes` | `open`, `closed`, `left`, `right`, `up`, `happy`, `focus` | everything |
@@ -143,6 +144,7 @@ period_from_state = "swing"  # one hit per swing
 | `[character] canvas = [w, h]` | sheet canvas for this activity |
 | `[character] costume = [...]` | costume pieces worn in this activity (also seedable variants) |
 | `props.<id>.attach` | adds `hand_l`, `hand_r` (held, follows anchors), `stage`, `stage_left`, `stage_right`, `stage_far` (set pieces) to the existing values |
+| `props.<id>.gap` | px to leave between the character and a set piece, more than usual |
 | `[[effects]]` | `type`, `preset`, `at` (anchor or prop id), `states`, parameters |
 | `requires.space` | `narrow` (default) or `wide` |
 | `requires.sky` | `true` when the activity needs open sky overhead (stargazing); rules out caves |

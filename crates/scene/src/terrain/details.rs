@@ -55,6 +55,98 @@ pub(crate) fn shelter(ctx: &Ctx, sky: &mut [f64], c0: i64, c1: i64, top_row: i64
     }
 }
 
+/// Puts land (its tops per column, as `layers::paint` returns them) under a
+/// sky things already stand in: the sky ends at it, and the looks that draw
+/// land and sky differently know where it starts behind them.
+pub(crate) fn lay(ctx: &Ctx, sky: &mut [f64], land: &[f64]) {
+    let mut before = ctx.unsheltered.borrow_mut();
+    for ((s, &l), b) in sky.iter_mut().zip(land).zip(before.iter_mut()) {
+        if let Some(b) = b {
+            *b = b.min(l);
+        }
+        *s = s.min(l);
+    }
+}
+
+/// The low sun or moon of [`desert_sky`], hanging lit in the sky whatever
+/// stands before it. Returns how far down the sky is free of it, for
+/// [`aloft`].
+pub(crate) fn low_sun(ctx: &Ctx, cells: &mut [Cell]) -> Vec<f64> {
+    let mut air = vec![f64::INFINITY; ctx.cols as usize];
+    if let Some(d) = desert_sky(ctx, cells) {
+        hang(ctx, &mut air, (d.c0, d.c1), d.top);
+        *ctx.afloat.borrow_mut() = cells
+            .iter()
+            .map(|&c| (c.glyph != EMPTY).then_some(c))
+            .collect();
+    }
+    air
+}
+
+/// Draws a cell of something hanging lit in the sky.
+pub(crate) fn float(ctx: &Ctx, cells: &mut [Cell], col: i64, row: i64, glyph: u8, shade: f64) {
+    if col < 0 || row < 0 || col >= i64::from(ctx.cols) || row >= i64::from(ctx.rows) {
+        return;
+    }
+    put_bright(ctx, cells, col, row, glyph, shade);
+    let mut afloat = ctx.afloat.borrow_mut();
+    afloat.resize(cells.len(), None);
+    let i = ctx.idx(col as u32, row as u32);
+    afloat[i] = Some(cells[i]);
+}
+
+/// Keeps the stars off what hangs in the sky in columns `a..=b`, from its
+/// top row down.
+pub(crate) fn hang(ctx: &Ctx, air: &mut [f64], (a, b): (i64, i64), top: i64) {
+    let y = row_top(ctx, top - 1);
+    for c in a.max(0)..=b.min(i64::from(ctx.cols) - 1) {
+        air[c as usize] = air[c as usize].min(y);
+    }
+}
+
+/// The whole sky limit of a landscape with things hanging in its sky: the
+/// stars stop at those too, while only what stands on the land (`sky`) is a
+/// shape against it.
+pub(crate) fn aloft(ctx: &Ctx, sky: Vec<f64>, air: &[f64]) -> Vec<f64> {
+    let mut before = ctx.unsheltered.borrow_mut();
+    let all = sky.iter().zip(air).zip(before.iter_mut());
+    let all = all
+        .map(|((&s, &a), b)| {
+            b.get_or_insert(s);
+            s.min(a)
+        })
+        .collect();
+    *ctx.stands.borrow_mut() = Some(sky);
+    all
+}
+
+/// Open sea from row `first` down: long swells, flecks of foam nearer.
+pub(crate) fn swells(ctx: &Ctx, cells: &mut [Cell], seed: u64, first: i64) {
+    let rows = i64::from(ctx.rows);
+    for row in first..rows {
+        let near = (row - first) as f64 / (rows - first).max(1) as f64;
+        for col in 0..ctx.cols {
+            let x = ctx.co.nx(col) * ctx.aspect * (9.0 - 5.0 * near);
+            let n = fbm2(seed, x, ctx.co.ny(row as u32) * (78.0 - 30.0 * near), 3);
+            let glyph = match n {
+                _ if row == first => id('-'),
+                n if n > 0.74 && near > 0.2 => id('*'),
+                n if n > 0.64 => id('~'),
+                n if n > 0.57 => id('-'),
+                _ => EMPTY,
+            };
+            cells[ctx.idx(col, row as u32)] = Cell {
+                glyph,
+                shade: if glyph == EMPTY {
+                    0
+                } else {
+                    shade_u8(0.3 + 0.24 * near)
+                },
+            };
+        }
+    }
+}
+
 pub(crate) fn width(shape: &[&str]) -> i64 {
     shape.iter().map(|l| l.len()).max().unwrap_or(0) as i64
 }
@@ -123,7 +215,7 @@ pub(crate) fn light_up(
 
 /// The disc's bounds in cells, and `f(col, row, u, v)` for each cell whose
 /// centre is inside it (`u`, `v` in -1..1, `v` down).
-fn disc(
+pub(crate) fn disc(
     ctx: &Ctx,
     cx: f64,
     cy: f64,
@@ -538,7 +630,7 @@ pub(crate) fn sky_patterns(ctx: &Ctx, cells: &mut [Cell]) {
     }
 }
 
-fn empty(ctx: &Ctx, cells: &[Cell], col: i64, row: i64) -> bool {
+pub(crate) fn empty(ctx: &Ctx, cells: &[Cell], col: i64, row: i64) -> bool {
     col >= 0
         && row >= 0
         && col < i64::from(ctx.cols)

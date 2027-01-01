@@ -202,7 +202,7 @@ def picky(rng, home):
     """Forces choices, any with any, and expects to get them (or a no)."""
     me = "picky"
     flags = {"activity": IDS["activity"], "archetype": IDS["archetype"], "weather": IDS["weather"],
-             "look": ["line", "dither"], "zoom": ["close", "wide", "vast"],
+             "look": ["line", "dither", "engraved"], "zoom": ["close", "wide", "vast"],
              "contrast": ["soft", "normal", "high", "vary"], "palette": IDS["palette"], "letters": IDS["letters"],
              "moment": IDS["moment"]}
     for i in range(6):
@@ -349,7 +349,7 @@ def extremist(rng, home):
         out = os.path.join(home, f"{s}.png")
         seed = rng.choice([0, 1, 2**63, 2**64 - 1, rng.randrange(2**64)])
         args = ["generate", "--seed", str(seed), "--size", s, "--out", out, "--letters", rng.choice(IDS["letters"]),
-                "--zoom", rng.choice(["close", "wide", "vast"]), "--look", rng.choice(["line", "dither"])]
+                "--zoom", rng.choice(["close", "wide", "vast"]), "--look", rng.choice(["line", "dither", "engraved"])]
         t = rng.choice([None, 0, 1, 5999, 6000, 2**32, 2**53])
         if t is not None:
             args += ["--time-ms", str(t)]

@@ -6,6 +6,7 @@
 //! then light and particles. An archetype only supplies `background` (which
 //! returns the highest silhouette per column, for the sky pass) and `platform`.
 
+pub(crate) mod alpine_village;
 pub(crate) mod bamboo;
 pub(crate) mod canyon;
 pub(crate) mod castle;
@@ -35,24 +36,33 @@ pub(crate) mod lunar;
 pub(crate) mod meadow;
 pub(crate) mod mountains;
 pub(crate) mod mushrooms;
+pub(crate) mod night_market;
 pub(crate) mod night_sky;
 pub(crate) mod oasis;
 pub(crate) mod observatory;
 pub(crate) mod pyramids;
 pub(crate) mod rice_terraces;
+pub(crate) mod ringed_planet;
+pub(crate) mod rocket_pad;
 pub(crate) mod ruins;
+pub(crate) mod saguaros;
 pub(crate) mod salt_flats;
 pub(crate) mod savanna;
+pub(crate) mod sea_stacks;
+pub(crate) mod shipwreck;
 pub(crate) mod shore;
 pub(crate) mod shrine;
 pub(crate) mod sky_islands;
 pub(crate) mod snowfield;
 pub(crate) mod standing_stones;
+pub(crate) mod stone_heads;
 pub(crate) mod strokes;
 pub(crate) mod sunflowers;
+pub(crate) mod suspension_bridge;
 pub(crate) mod swamp;
 pub(crate) mod treehouses;
 pub(crate) mod viaduct;
+pub(crate) mod vineyard;
 pub(crate) mod volcano;
 pub(crate) mod waterfall;
 pub(crate) mod windmills;
@@ -66,7 +76,7 @@ use crate::recipe::{SceneRecipe, TimeOfDay};
 
 /// Archetypes this generator version can paint. Must match the `implemented`
 /// flags in `archetype::ARCHETYPE_INFO` (checked by a test).
-pub const PAINTED: [&str; 47] = [
+pub const PAINTED: [&str; 57] = [
     "canyon",
     "mountains",
     "desert",
@@ -114,6 +124,16 @@ pub const PAINTED: [&str; 47] = [
     "sky_islands",
     "treehouses",
     "funfair",
+    "saguaros",
+    "stone_heads",
+    "sea_stacks",
+    "vineyard",
+    "ringed_planet",
+    "suspension_bridge",
+    "alpine_village",
+    "night_market",
+    "shipwreck",
+    "rocket_pad",
 ];
 
 /// What an archetype paints for a journey: the still background's sky limit
@@ -187,6 +207,21 @@ pub(crate) struct Ctx<'a> {
     /// lighthouse, boats) kept the stars off: where the land really starts.
     /// `None` where nothing did.
     pub unsheltered: std::cell::RefCell<Vec<Option<f64>>>,
+    /// Where each layer of land starts per column (normalised y), back to
+    /// front: the engraved look hatches each down from its ridge.
+    pub ridges: std::cell::RefCell<Vec<Vec<f64>>>,
+    /// What the layers were filled with, per cell: texture, which that look
+    /// hatches over.
+    pub texture: std::cell::RefCell<Vec<Cell>>,
+    /// The same of each of a journey's moving layers.
+    pub strips: std::cell::RefCell<Vec<Vec<Cell>>>,
+    /// What hangs in the sky and is lit there (a planet, a low sun, a
+    /// lantern) as it was drawn, also its dark cells: nothing of the sky
+    /// shows through them, and what is drawn over them no longer counts.
+    pub afloat: std::cell::RefCell<Vec<Option<Cell>>>,
+    /// Where things standing on the land start, per column, for a landscape
+    /// whose sky limit also shelters things hanging in the sky.
+    pub stands: std::cell::RefCell<Option<Vec<f64>>>,
 }
 
 impl Ctx<'_> {
@@ -235,8 +270,25 @@ pub(crate) fn sea_line(archetype: &str, ctx: &Ctx) -> Option<f64> {
         "harbour" => Some(harbour::water_top(ctx)),
         "fjord" => Some(fjord::sea_top(ctx)),
         "icebergs" => Some(icebergs::sea_top(ctx)),
+        "sea_stacks" => Some(sea_stacks::sea_top(ctx)),
+        "suspension_bridge" => Some(suspension_bridge::sea_top(ctx)),
         _ => None,
     }
+}
+
+/// Where water (or a wet plain) starts in front, also where a landscape
+/// draws its own reflections in it: the engraved look rules it.
+pub(crate) fn still_line(archetype: &str, ctx: &Ctx) -> Option<f64> {
+    let from = match archetype {
+        "lake" => lake::WATER_LINE,
+        "lantern_lake" => lantern_lake::WATER_LINE,
+        "swamp" => swamp::WATER_LINE,
+        "islands" => islands::SEA_LINE,
+        "salt_flats" => -salt_flats::FLAT,
+        "shipwreck" => -shipwreck::SEA,
+        _ => return sea_line(archetype, ctx),
+    };
+    Some(ctx.horizon + from)
 }
 
 /// Landscapes whose subject is drawn on the land rather than against the
@@ -250,6 +302,11 @@ pub(crate) fn drawn_land(archetype: &str) -> bool {
             | "rice_terraces"
             | "castle"
             | "treehouses"
+            | "vineyard"
+            | "alpine_village"
+            | "night_market"
+            | "stone_heads"
+            | "shipwreck"
             | "funfair"
     )
 }
@@ -347,6 +404,16 @@ pub(crate) fn background(archetype: &str, ctx: &Ctx, cells: &mut [Cell]) -> Vec<
         "sky_islands" => sky_islands::background(ctx, cells),
         "treehouses" => treehouses::background(ctx, cells),
         "funfair" => funfair::background(ctx, cells),
+        "saguaros" => saguaros::background(ctx, cells),
+        "stone_heads" => stone_heads::background(ctx, cells),
+        "sea_stacks" => sea_stacks::background(ctx, cells),
+        "vineyard" => vineyard::background(ctx, cells),
+        "ringed_planet" => ringed_planet::background(ctx, cells),
+        "suspension_bridge" => suspension_bridge::background(ctx, cells),
+        "alpine_village" => alpine_village::background(ctx, cells),
+        "night_market" => night_market::background(ctx, cells),
+        "shipwreck" => shipwreck::background(ctx, cells),
+        "rocket_pad" => rocket_pad::background(ctx, cells),
         other => unreachable!("archetype `{other}` is not painted"),
     }
 }
@@ -356,13 +423,17 @@ fn ledge_style(archetype: &str) -> &'static ledge::LedgeStyle {
     match archetype {
         "canyon" | "mountains" | "cave" | "volcano" | "lunar" | "waterfall" | "ruins"
         | "crystals" | "wizard_tower" | "observatory" | "harbour" | "lighthouse" | "fjord"
-        | "shrine" | "hot_springs" => &ledge::ROCK,
-        "desert" | "islands" | "savanna" | "oasis" | "pyramids" => &ledge::DUNE,
-        "snowfield" | "icebergs" | "salt_flats" => &ledge::ICE,
+        | "shrine" | "hot_springs" | "sea_stacks" | "ringed_planet" | "suspension_bridge" => {
+            &ledge::ROCK
+        }
+        "desert" | "islands" | "savanna" | "oasis" | "pyramids" | "saguaros" | "shipwreck" => {
+            &ledge::DUNE
+        }
+        "snowfield" | "icebergs" | "salt_flats" | "alpine_village" => &ledge::ICE,
         "forest" | "meadow" | "lake" | "bamboo" | "countryside" | "swamp" | "mushrooms"
         | "great_tree" | "standing_stones" | "lantern_lake" | "windmills" | "zen_garden"
         | "viaduct" | "greenhouse" | "sunflowers" | "rice_terraces" | "castle" | "treehouses"
-        | "funfair" => &ledge::GRASS,
+        | "funfair" | "stone_heads" | "vineyard" | "night_market" | "rocket_pad" => &ledge::GRASS,
         other => unreachable!("archetype `{other}` is not painted"),
     }
 }

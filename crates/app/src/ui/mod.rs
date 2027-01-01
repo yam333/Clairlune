@@ -597,6 +597,10 @@ impl UiWindow {
         self.view.section
     }
 
+    pub fn open_groups(&self) -> view::OpenGroups {
+        self.view.page.open_groups
+    }
+
     pub fn clear_thumb(&mut self) {
         self.view.thumb = None;
         self.window.request_redraw();

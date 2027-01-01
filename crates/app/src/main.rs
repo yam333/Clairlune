@@ -254,6 +254,8 @@ struct App {
     /// Where the timeline uses each library item.
     library_uses: std::collections::BTreeMap<String, Vec<String>>,
     last_section: ui::view::Section,
+    /// Settings > Content's landscape groups, as they were left.
+    last_open_groups: ui::view::OpenGroups,
     /// `--ui-test`: scripted open/close cycles with screenshots, then exit.
     ui_test: Option<UiTest>,
     #[cfg(feature = "fake-users")]
@@ -805,6 +807,7 @@ fn main() {
         library_items: Vec::new(),
         library_uses: std::collections::BTreeMap::new(),
         last_section: ui::view::Section::Rotation,
+        last_open_groups: Default::default(),
         status: ui::view::Status {
             note: timeline_error,
             ..Default::default()

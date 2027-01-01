@@ -191,7 +191,14 @@ pub(crate) fn inspector(
                 weather,
             } => {
                 group(ui, "Landscapes");
-                filter_checks(ui, archetypes, &view::LANDSCAPES, &[]);
+                view::filter_groups(
+                    ui,
+                    theme,
+                    archetypes,
+                    &view::LANDSCAPES,
+                    &view::LANDSCAPE_GROUPS,
+                    &mut st.open_groups.0,
+                );
                 group(ui, "Activities");
                 filter_checks(ui, activities, &view::ACTIVITIES, &[]);
                 group(ui, "Weather");

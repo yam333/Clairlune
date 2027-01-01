@@ -5,14 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "fly_kite",
-  "archetype": "savanna",
-  "light_tod": "golden_hour",
-  "dark_tod": null,
-  "platform": "earth_bank",
-  "props": [],
-  "weather": "dust",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "broom_flight",
+  "archetype": "ruins",
+  "light_tod": null,
+  "dark_tod": "night",
+  "platform": "rock_ledge",
+  "props": [
+    "spellbook"
+  ],
+  "weather": "bats",
   "composition": {
     "horizon_pm": 571,
     "focus_x_pm": 692,
@@ -21,12 +23,13 @@
     "platform_margin_pm": 40,
     "cliff_layers": 3,
     "prop_left": false,
-    "motion_speed_cc": 0,
-    "pace_half_pm": 0
+    "motion_speed_cc": 410,
+    "pace_half_pm": 0,
+    "fly_lift_pm": 177
   },
   "palette": {
     "light": "sand_day",
     "dark": "ember_night"
   },
-  "look": "dither"
+  "look": "engraved"
 }

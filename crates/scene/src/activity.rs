@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 /// Prop ids the engine can draw.
-pub const PROPS: [&str; 27] = [
+pub const PROPS: [&str; 35] = [
     "campfire",
     "log_seat",
     "telescope",
@@ -41,6 +41,14 @@ pub const PROPS: [&str; 27] = [
     "yoga_mat",
     "laptop",
     "yarn_basket",
+    "umbrella_rest",
+    "chopping_block",
+    "bongos",
+    "barbell",
+    "treasure_chest",
+    "skateboard",
+    "hoop_rest",
+    "puzzle_cube",
 ];
 /// Effect ids the engine can draw.
 pub const EFFECTS: [&str; 1] = ["embers"];
@@ -71,7 +79,7 @@ pub const ANCHORS: [&str; 6] = ["origin", "feet", "head", "hand_l", "hand_r", "i
 pub const ATTACH: [&str; 4] = ["path", "left_of_clawd", "right_of_clawd", "either_side"];
 
 /// Embedded activity files, sorted by file name.
-const SOURCES: [(&str, &str); 45] = [
+const SOURCES: [(&str, &str); 55] = [
     (
         "balloon_journey.toml",
         include_str!("../activities/balloon_journey.toml"),
@@ -99,6 +107,10 @@ const SOURCES: [(&str, &str); 45] = [
     ),
     ("chess.toml", include_str!("../activities/chess.toml")),
     (
+        "chop_wood.toml",
+        include_str!("../activities/chop_wood.toml"),
+    ),
+    (
         "code_laptop.toml",
         include_str!("../activities/code_laptop.toml"),
     ),
@@ -107,6 +119,7 @@ const SOURCES: [(&str, &str); 45] = [
         "desert_trek.toml",
         include_str!("../activities/desert_trek.toml"),
     ),
+    ("drums.toml", include_str!("../activities/drums.toml")),
     ("fishing.toml", include_str!("../activities/fishing.toml")),
     ("fly_kite.toml", include_str!("../activities/fly_kite.toml")),
     (
@@ -125,9 +138,17 @@ const SOURCES: [(&str, &str); 45] = [
         "hot_cocoa.toml",
         include_str!("../activities/hot_cocoa.toml"),
     ),
+    (
+        "hula_hoop.toml",
+        include_str!("../activities/hula_hoop.toml"),
+    ),
     ("journal.toml", include_str!("../activities/journal.toml")),
     ("juggle.toml", include_str!("../activities/juggle.toml")),
     ("knit.toml", include_str!("../activities/knit.toml")),
+    (
+        "lift_weights.toml",
+        include_str!("../activities/lift_weights.toml"),
+    ),
     (
         "make_coffee.toml",
         include_str!("../activities/make_coffee.toml"),
@@ -156,6 +177,10 @@ const SOURCES: [(&str, &str); 45] = [
         include_str!("../activities/play_guitar.toml"),
     ),
     (
+        "puzzle_cube.toml",
+        include_str!("../activities/puzzle_cube.toml"),
+    ),
+    (
         "read_lantern.toml",
         include_str!("../activities/read_lantern.toml"),
     ),
@@ -163,6 +188,10 @@ const SOURCES: [(&str, &str); 45] = [
     (
         "sandcastle.toml",
         include_str!("../activities/sandcastle.toml"),
+    ),
+    (
+        "skateboard.toml",
+        include_str!("../activities/skateboard.toml"),
     ),
     ("ski_tour.toml", include_str!("../activities/ski_tour.toml")),
     ("skiing.toml", include_str!("../activities/skiing.toml")),
@@ -175,6 +204,10 @@ const SOURCES: [(&str, &str); 45] = [
         "snowballs.toml",
         include_str!("../activities/snowballs.toml"),
     ),
+    (
+        "sparklers.toml",
+        include_str!("../activities/sparklers.toml"),
+    ),
     ("stargaze.toml", include_str!("../activities/stargaze.toml")),
     ("stroll.toml", include_str!("../activities/stroll.toml")),
     ("sweep.toml", include_str!("../activities/sweep.toml")),
@@ -184,6 +217,11 @@ const SOURCES: [(&str, &str); 45] = [
         include_str!("../activities/toast_marshmallows.toml"),
     ),
     (
+        "treasure_hunt.toml",
+        include_str!("../activities/treasure_hunt.toml"),
+    ),
+    ("umbrella.toml", include_str!("../activities/umbrella.toml")),
+    (
         "warm_hands.toml",
         include_str!("../activities/warm_hands.toml"),
     ),
@@ -191,6 +229,7 @@ const SOURCES: [(&str, &str); 45] = [
         "wizard_magic.toml",
         include_str!("../activities/wizard_magic.toml"),
     ),
+    ("yo_yo.toml", include_str!("../activities/yo_yo.toml")),
     ("yoga.toml", include_str!("../activities/yoga.toml")),
 ];
 

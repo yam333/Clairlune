@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "gardening",
-  "archetype": "desert",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "picnic",
+  "archetype": "hot_springs",
   "light_tod": "golden_hour",
   "dark_tod": null,
-  "platform": "dune_crest",
+  "platform": "rock_ledge",
   "props": [
-    "flower_pots"
+    "picnic_basket"
   ],
-  "weather": "sandstorm",
+  "weather": "none",
   "composition": {
     "horizon_pm": 697,
     "focus_x_pm": 659,
@@ -29,5 +29,6 @@
   "palette": {
     "light": "sand_day",
     "dark": "ember_night"
-  }
+  },
+  "look": "engraved"
 }

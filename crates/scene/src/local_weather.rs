@@ -2,10 +2,10 @@
 //! lighthouse, sandstorms and tumbleweed in dry country, cinders over the
 //! volcano, sky lanterns and fireworks over water and town, glowing spores
 //! and wisps in damp places, bats about old stones, spindrift off the peaks
-//! and dragonflies over still water. Each is listed only by the landscapes
+//! and dragonflies over still water, hail, a downpour, and the wind itself. Each is listed only by the landscapes
 //! it belongs to (`archetype::LOCAL_WEATHERS`). The ones with a shape of
 //! their own (clouds, a far storm, a rainbow, an aurora, dust devils) are
-//! made by `sky_weather`.
+//! made by `sky_weather`, the ones on wings by `flights`.
 //!
 //! Like all weather, every motion is periodic in [`LOOP_MS`], so GIFs loop.
 //! These came after the calm pace, so they only have that one.
@@ -21,6 +21,9 @@ pub(crate) fn set(kind: WeatherKind, seed: u64, aspect: f64) -> Option<Vec<Drop>
     if let Some(drops) = crate::sky_weather::set(kind, seed, aspect) {
         return Some(drops);
     }
+    if let Some(drops) = crate::flights::set(kind, seed, aspect) {
+        return Some(drops);
+    }
     let per = match kind {
         K::Spray => 70.0,
         K::Sandstorm => 150.0,
@@ -33,6 +36,9 @@ pub(crate) fn set(kind: WeatherKind, seed: u64, aspect: f64) -> Option<Vec<Drop>
         K::Bats => 7.0,
         K::Spindrift => 110.0,
         K::Dragonflies => 8.0,
+        K::Hail => 90.0,
+        K::Downpour => return Some(downpour(seed, aspect)),
+        K::Gusts => return Some(gusts(seed, aspect)),
         _ => return None,
     };
     let mut rng = Rng::stream(seed, "local_weather");
@@ -107,6 +113,14 @@ pub(crate) fn set(kind: WeatherKind, seed: u64, aspect: f64) -> Option<Vec<Drop>
                 ),
                 // Darting and hovering low over the land and water.
                 K::Dragonflies => (0.45 + 0.4 * y, 0.0, 0.0, id('+'), rng.range_u32(5, 6)),
+                // Stones that fall fast and hop where they land.
+                K::Hail => (
+                    0.62 + 0.36 * y,
+                    rng.range_f64(-0.012, 0.012),
+                    rng.range_f64(0.55, 0.7),
+                    *rng.choose(&[id('o'), id('*'), id('o'), id('.')]),
+                    rng.range_u32(4, if big { 6 } else { 5 }),
+                ),
                 _ => unreachable!("not a landscape's own weather"),
             };
             Drop {
@@ -170,6 +184,101 @@ fn fireworks(seed: u64, aspect: f64) -> Vec<Drop> {
     drops
 }
 
+/// Heavy rain: streaks three marks long (`cycles` 1 to 3, the lowest
+/// first) slanting down, and splashes (`cycles` 0) where it hits the ground.
+fn downpour(seed: u64, aspect: f64) -> Vec<Drop> {
+    let mut rng = Rng::stream(seed, "downpour");
+    let mut drops = Vec::new();
+    for _ in 0..(130.0 * aspect) as u32 {
+        let (x0, y0) = (rng.unit() * 1.15, rng.range_f64(-0.1, 0.85));
+        let (phase, fall) = (rng.unit(), rng.range_f64(0.34, 0.46));
+        let level = rng.range_u32(3, 5) as u8;
+        for k in 0..3u32 {
+            // (A column over and a row up each.)
+            let back = f64::from(k);
+            drops.push(Drop {
+                x0: x0 + back * 0.0056 / aspect,
+                y0: y0 - back / 108.0,
+                wraps: 1,
+                sway: -0.6 * fall / aspect,
+                cycles: k + 1,
+                phase,
+                glyph: id('/'),
+                level: level - k as u8,
+                fall,
+            });
+        }
+    }
+    for _ in 0..(34.0 * aspect) as u32 {
+        drops.push(Drop {
+            x0: rng.unit(),
+            y0: rng.range_f64(0.66, 0.99),
+            wraps: 1,
+            sway: 0.0,
+            cycles: 0,
+            phase: rng.unit(),
+            glyph: id('\''),
+            level: rng.range_u32(4, 5) as u8,
+            fall: 0.0,
+        });
+    }
+    drops
+}
+
+/// Wind, drawn as strokes that run across and curl up at the end. A stroke
+/// is marks laid along its way: `fall` is how far along (0..1), `phase` when
+/// it blows.
+fn gusts(seed: u64, aspect: f64) -> Vec<Drop> {
+    let mut rng = Rng::stream(seed, "gusts");
+    let count = (8.0 * aspect).round().max(6.0) as u32;
+    let mut drops = Vec::new();
+    for i in 0..count {
+        let phase = (f64::from(i) + 0.6 * rng.unit()) / f64::from(count);
+        let (mut x, mut y) = (
+            rng.range_f64(-0.05, 0.75) * aspect,
+            rng.range_f64(0.12, 0.72),
+        );
+        // Across in a long wave, then round and in on itself.
+        let (run, curl) = (rng.range_u32(40, 80), rng.range_u32(34, 46));
+        let up = if rng.chance(2, 3) { -1.0 } else { 1.0 };
+        let swell = rng.unit();
+        let n = run + curl;
+        let mut heading = 0.0;
+        for k in 0..n {
+            let along = f64::from(k) / f64::from(n);
+            let step = if k < run {
+                heading = 0.24 * sin(TAU * (f64::from(k) / 42.0 + swell));
+                0.0056
+            } else {
+                let round = f64::from(k - run) / f64::from(curl);
+                heading += up * (0.09 + 0.2 * round);
+                0.0066
+            };
+            let (dx, dy) = (sin(heading + TAU / 4.0), sin(heading));
+            x += step * dx;
+            y += step * dy;
+            let glyph = match (dx.abs(), dy.abs()) {
+                (_, v) if v < 0.38 => id(if k % 7 == 3 { '~' } else { '-' }),
+                (h, _) if h < 0.4 => id('|'),
+                _ if dx * dy > 0.0 => id('\\'),
+                _ => id('/'),
+            };
+            drops.push(Drop {
+                x0: x / aspect,
+                y0: y,
+                wraps: 1,
+                sway: 0.0,
+                cycles: 0,
+                phase,
+                glyph,
+                level: 5,
+                fall: along,
+            });
+        }
+    }
+    drops
+}
+
 fn frac(x: f64) -> f64 {
     x - x.floor()
 }
@@ -182,8 +291,11 @@ pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f6
     if let Some(shown) = crate::sky_weather::state(kind, d, t_ms) {
         return Some(shown);
     }
+    if let Some(shown) = crate::flights::state(kind, d, t_ms) {
+        return Some(shown);
+    }
     let life = match kind {
-        K::Spray | K::Sandstorm | K::Spindrift => 2000,
+        K::Spray | K::Sandstorm | K::Spindrift | K::Downpour => 2000,
         K::Tumbleweed
         | K::Cinders
         | K::SkyLanterns
@@ -191,7 +303,9 @@ pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f6
         | K::Spores
         | K::Wisps
         | K::Bats
+        | K::Gusts
         | K::Dragonflies => LOOP_MS,
+        K::Hail => 3000,
         _ => return None,
     };
     let p = frac((t_ms % life) as f64 / life as f64 + d.phase);
@@ -323,6 +437,45 @@ pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f6
                 if wings { id('+') } else { id('=') },
                 d.level,
             ))
+        }
+        K::Hail => {
+            const LANDS: f64 = 0.74;
+            if p < LANDS {
+                let q = p / LANDS;
+                lv((q / 0.15).min(1.0)).map(|l| (d.x0, d.y0 - d.fall * (1.0 - q), d.glyph, l))
+            } else {
+                // A hop, and a lower one.
+                let q = (p - LANDS) / (1.0 - LANDS);
+                let (h, q) = if q < 0.6 {
+                    (0.03, q / 0.6)
+                } else {
+                    (0.011, (q - 0.6) / 0.4)
+                };
+                let hop = h * 4.0 * q * (1.0 - q);
+                let far = (p - LANDS) / (1.0 - LANDS);
+                lv(1.0 - 0.6 * far).map(|l| (frac(d.x0 + d.sway * far), d.y0 - hop, d.glyph, l))
+            }
+        }
+        K::Downpour if d.cycles == 0 => {
+            // A ring opening where a drop hits.
+            let q = p / 0.22;
+            (q < 1.0).then(|| {
+                let g = [id('.'), id('o'), id('~')][((q * 3.0) as usize).min(2)];
+                (d.x0, d.y0, g, d.level - (q * 2.0) as u8)
+            })
+        }
+        K::Downpour => {
+            let x = d.x0 + d.sway * p;
+            let on = (0.0..1.0).contains(&x);
+            lv(if on { fade } else { 0.0 }).map(|l| (x, d.y0 + d.fall * p, d.glyph, l))
+        }
+        K::Gusts => {
+            // The stroke draws itself, then goes the way it came.
+            let head = p * 2.2;
+            let (ahead, behind) = (head - d.fall, d.fall - (head - 0.62));
+            let on = (ahead / 0.06).min(behind / 0.3).clamp(0.0, 1.0);
+            let on = if (0.0..1.0).contains(&d.x0) { on } else { 0.0 };
+            lv(on).map(|l| (d.x0 + 0.01 * p, d.y0, d.glyph, l))
         }
         _ => unreachable!("matched above"),
     };

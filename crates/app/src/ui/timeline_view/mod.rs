@@ -68,6 +68,8 @@ pub struct TimelineState {
     /// Where the day bars and the random scene were drawn last frame.
     bars: Vec<Rect>,
     random_chip: Option<Rect>,
+    /// The landscape groups open among a random slot's choices.
+    open_groups: view::OpenGroups,
 }
 
 impl TimelineState {

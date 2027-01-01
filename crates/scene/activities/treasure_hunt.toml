@@ -1,0 +1,54 @@
+# Hunting for treasure in the sand with a metal detector: a beep, a quick
+# dig, and a gold coin held up to the light.
+id = "treasure_hunt"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "dune"]
+surface = ["sand"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "birds", "dust", "seeds"]
+
+[motion]
+type = "stationary"
+
+[character]
+headroom = 6
+
+# (A little way off, past where the digging is.)
+[props.bucket]
+attach = "either_side"
+gap = 14
+
+[animation]
+start = "sweep"
+
+[animation.states.sweep]
+loop = true
+dwell_s = [3, 7]
+next = { beep = 1.0 }
+
+# One-shot: something down there.
+[animation.states.beep]
+next = { dig = 1.0 }
+
+[animation.states.dig]
+loop = true
+dwell_s = [2, 3.5]
+next = { gold = 1.0 }
+
+# One-shot.
+[animation.states.gold]
+next = { sweep = 1.0 }
+
+[[effects]]
+type = "particles"
+preset = "sparkles"
+at = "item_tip"
+states = ["gold"]
+
+[gif]
+loop_script = ["sweep", "beep", "dig", "gold"]
+
+[unattended]
+props = ["treasure_chest"]

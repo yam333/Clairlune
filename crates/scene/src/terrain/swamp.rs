@@ -27,7 +27,7 @@ const TREELINE: Layer = Layer {
 };
 
 /// The water begins this far below the horizon.
-const WATER_LINE: f64 = -0.04;
+pub(crate) const WATER_LINE: f64 = -0.04;
 
 const CYPRESS: [&str; 10] = [
     "   &%&   ",

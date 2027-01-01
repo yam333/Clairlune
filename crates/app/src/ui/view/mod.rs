@@ -16,12 +16,14 @@ use std::path::PathBuf;
 
 mod arrangement;
 mod catalog;
+mod choices;
 mod pages;
 mod sidebar;
 mod welcome;
 mod widgets;
 pub(crate) use arrangement::*;
 pub(crate) use catalog::*;
+pub(crate) use choices::*;
 pub(crate) use pages::*;
 pub(crate) use sidebar::*;
 pub(crate) use welcome::*;
@@ -343,6 +345,8 @@ pub struct PageState {
     /// Display: a monitor (or the main monitor's bar) being dragged on the
     /// arrangement.
     pub arrange_drag: Option<ArrangeDrag>,
+    /// Content: the landscape groups that are open.
+    pub open_groups: OpenGroups,
 }
 
 /// How long a brief note stays.
@@ -891,6 +895,15 @@ mod tests {
                 .count(),
             "a new landscape needs a label"
         );
+        // Each in one group.
+        let mut grouped: Vec<&str> = LANDSCAPE_GROUPS
+            .iter()
+            .flat_map(|(_, ids)| ids.iter().copied())
+            .collect();
+        let mut all: Vec<&str> = LANDSCAPES.iter().map(|(id, _, _)| *id).collect();
+        grouped.sort_unstable();
+        all.sort_unstable();
+        assert_eq!(grouped, all);
     }
 
     #[test]

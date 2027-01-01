@@ -1,6 +1,6 @@
 //! Weather with a shape of its own: banks of cloud drifting over, a storm far
-//! off trailing its rain, a rainbow, curtains of aurora, and dust devils
-//! turning over dry ground. `local_weather` hands these kinds over.
+//! off trailing its rain, a rainbow, curtains of aurora, dust devils turning
+//! over dry ground, hot-air balloons, shafts of sunlight and searchlights. `local_weather` hands these kinds over.
 //!
 //! Every motion is periodic in [`LOOP_MS`]. They are made for a level
 //! horizon at [`HORIZON`] with the focal group on the left, then [`settle`]
@@ -48,6 +48,9 @@ pub(crate) fn set(kind: WeatherKind, seed: u64, aspect: f64) -> Option<Vec<Drop>
         WeatherKind::Rainbow => rainbow(seed, aspect),
         WeatherKind::Aurora => aurora(seed, aspect),
         WeatherKind::DustDevil => dust_devils(seed, aspect),
+        WeatherKind::Balloons => balloons(seed, aspect),
+        WeatherKind::Sunbeams => sunbeams(seed, aspect),
+        WeatherKind::Searchlights => searchlights(seed, aspect),
         _ => return None,
     })
 }
@@ -346,6 +349,160 @@ fn dust_devils(seed: u64, aspect: f64) -> Vec<Drop> {
     out
 }
 
+/// A balloon near by, one farther off and one a long way off.
+const BALLOONS: [&[&str]; 3] = [
+    &[
+        "    _.-._    ",
+        "  .' | | '.  ",
+        " /  |   |  \\ ",
+        "|===|===|===|",
+        "|===|===|===|",
+        " \\  |   |  / ",
+        "  '. | | .'  ",
+        "    \\_|_/    ",
+        "     \\ /     ",
+        "     |#|     ",
+    ],
+    &[
+        "  .-.  ", " / | \\ ", "|==|==|", " \\ | / ", "  \\_/  ", "  |#|  ",
+    ],
+    &[" _ ", "/=\\", "\\_/", " ' "],
+];
+
+/// Hot-air balloons hanging in the sky, each bobbing slowly. `wraps` is 2
+/// for the basket and the ropes (drawn in ink), `cycles` 1 for the flame.
+fn balloons(seed: u64, aspect: f64) -> Vec<Drop> {
+    let mut rng = Rng::stream(seed, "balloons");
+    // (Away from the group, the big one highest.)
+    let all = [
+        (rng.range_f64(0.64, 0.74), rng.range_f64(0.15, 0.2), 0usize),
+        (rng.range_f64(0.84, 0.92), rng.range_f64(0.26, 0.34), 1),
+        (rng.range_f64(0.48, 0.55), rng.range_f64(0.1, 0.16), 1),
+        (rng.range_f64(0.1, 0.24), rng.range_f64(0.18, 0.26), 2),
+        (rng.range_f64(0.76, 0.81), rng.range_f64(0.36, 0.4), 2),
+    ];
+    let count = if aspect < 1.0 { 2 } else { all.len() };
+    let mut out = Vec::new();
+    for &(cx, cy, size) in &all[..count] {
+        let shape = BALLOONS[size];
+        let phase = rng.unit();
+        let (w, h) = (shape[0].len(), shape.len());
+        for (r, line) in shape.iter().enumerate() {
+            for (c, ch) in line.chars().enumerate().filter(|c| c.1 != ' ') {
+                let x = (c as f64 - (w / 2) as f64) * COL_WIDE;
+                let y = (r as f64 - (h / 2) as f64) * ROW;
+                let basket = ch == '#' || (r + 2 >= h && size < 2) || ch == '\'' && r + 1 == h;
+                out.push(Drop {
+                    wraps: if basket { 2 } else { 1 },
+                    phase,
+                    sway: 0.014 / aspect,
+                    ..drop(cx + x / aspect, cy + y, id(ch), [5, 4, 3][size])
+                });
+            }
+        }
+        if size == 0 {
+            out.push(Drop {
+                cycles: 1,
+                phase,
+                sway: 0.014 / aspect,
+                ..drop(cx, cy + 3.0 * ROW, id('*'), 6)
+            });
+        }
+    }
+    out
+}
+
+/// A column of the usual grid a little wide, so that no two columns of a
+/// small picture fall on the same one.
+const COL_WIDE: f64 = 0.0056;
+
+/// Shafts of sunlight slanting down from high on the far side. `sway` is the
+/// slant (how far across a shaft goes in one screen height), `fall` how far
+/// down a mark is, `phase` which shaft it is in; motes (`cycles` 1) drift
+/// down theirs.
+fn sunbeams(seed: u64, aspect: f64) -> Vec<Drop> {
+    let mut rng = Rng::stream(seed, "sunbeams");
+    let count = if aspect < 1.0 { 3 } else { 5u32 };
+    let mut out = Vec::new();
+    let from = rng.range_f64(0.72, 0.86);
+    for i in 0..count {
+        let phase = f64::from(i) / f64::from(count);
+        let slant = -0.28 - 0.5 * f64::from(i) / f64::from(count) - 0.05 * rng.unit();
+        let top = from * aspect - 0.1 * f64::from(i);
+        let wide = rng.range_f64(0.016, 0.032);
+        let mut r = 0.0;
+        while r < HORIZON + 0.06 {
+            let half = wide * (0.7 + 2.0 * r);
+            for side in [-1.0, 1.0] {
+                if rng.chance(5, 6) {
+                    let x = top + slant * r + side * half;
+                    out.push(Drop {
+                        sway: slant / aspect,
+                        phase,
+                        fall: r,
+                        ..drop(x / aspect, r, id('/'), 5)
+                    });
+                }
+            }
+            if rng.chance(2, 3) {
+                let x = top + slant * r + half * rng.range_f64(-0.8, 0.8);
+                out.push(Drop {
+                    sway: slant / aspect,
+                    cycles: 1,
+                    phase,
+                    fall: r,
+                    ..drop(
+                        x / aspect,
+                        r,
+                        *rng.choose(&[id('.'), id('\''), id('.'), id('*')]),
+                        rng.range_u32(3, 5),
+                    )
+                });
+            }
+            r += ROW * 1.35;
+        }
+    }
+    out
+}
+
+/// Searchlights on the skyline, each sweeping to and fro. `cycles` tells
+/// them apart, `glyph` which part of the beam a mark is in (0 and 2 its
+/// edges, 1 between them), `fall` how far up the beam it is and `sway` the
+/// same in screen widths.
+fn searchlights(seed: u64, aspect: f64) -> Vec<Drop> {
+    let mut rng = Rng::stream(seed, "searchlights");
+    let count = if aspect < 1.0 { 2 } else { 3u32 };
+    let phase = rng.unit();
+    let mut out = Vec::new();
+    for i in 0..count {
+        let x0 = [0.6, 0.9, 0.16][i as usize] + rng.range_f64(-0.03, 0.03);
+        let reach = rng.range_f64(0.5, 0.58);
+        let mut up = ROW;
+        while up < reach {
+            for part in 0..3u8 {
+                if part == 1 && rng.chance(1, 3) {
+                    continue;
+                }
+                let along = up / reach;
+                out.push(Drop {
+                    cycles: i,
+                    phase,
+                    fall: up,
+                    sway: up / aspect,
+                    ..drop(
+                        x0,
+                        HORIZON,
+                        part,
+                        if along < 0.45 { 5 } else { 4 } - u32::from(part == 1),
+                    )
+                });
+            }
+            up += ROW * 1.3;
+        }
+    }
+    out
+}
+
 /// Fits the drops to a scene: its `horizon`, whether the focal group is on
 /// the left, and where the sky ends at a place across it (the land, or a
 /// tower in front of it), all normalised.
@@ -359,7 +516,15 @@ pub(crate) fn settle(
     use WeatherKind as K;
     if !matches!(
         kind,
-        K::Clouds | K::DistantStorm | K::Rainbow | K::Aurora | K::DustDevil
+        K::Clouds
+            | K::DistantStorm
+            | K::Rainbow
+            | K::Aurora
+            | K::DustDevil
+            | K::Balloons
+            | K::Sunbeams
+            | K::Searchlights
+            | K::Starlings
     ) {
         return;
     }
@@ -371,7 +536,7 @@ pub(crate) fn settle(
         d.y0 += down;
         if !group_left && !matches!(kind, K::Clouds) {
             d.x0 = 1.0 - d.x0;
-            if kind == K::DistantStorm {
+            if matches!(kind, K::DistantStorm | K::Sunbeams) {
                 d.sway = -d.sway;
                 d.glyph = match d.glyph {
                     g if g == id('/') => id('\\'),
@@ -381,8 +546,17 @@ pub(crate) fn settle(
             }
         }
     }
-    if kind == K::DustDevil {
-        return; // (On the land, in front of it.)
+    match kind {
+        // (On the land, in front of it.)
+        K::DustDevil | K::Starlings => return,
+        // (Each on whatever stands highest where it is.)
+        K::Searchlights => {
+            for d in drops.iter_mut() {
+                d.y0 = sky_end(d.x0).min(horizon + 0.05) - 0.5 * ROW;
+            }
+            return;
+        }
+        _ => {}
     }
     drops.retain(|d| {
         // Rain is cut as it falls, where the land is under it.
@@ -391,7 +565,12 @@ pub(crate) fn settle(
         } else {
             d.y0 + 0.5 * ROW
         };
-        y < sky_end(d.x0) && y < sky_end(d.x0 + d.fall.min(0.05) * 0.5)
+        // (Clouds drift on, so what is beside them counts as well.)
+        let on = match kind {
+            K::Sunbeams => 0.0,
+            _ => d.fall.min(0.05) * 0.5,
+        };
+        y < sky_end(d.x0) && y < sky_end(d.x0 + on)
     });
     if kind == K::DistantStorm {
         for d in drops.iter_mut().filter(|d| d.cycles == 1) {
@@ -406,6 +585,7 @@ pub(crate) fn ink(kind: WeatherKind, d: &Drop) -> Option<bool> {
     match kind {
         WeatherKind::Rainbow => Some(d.wraps == 2),
         WeatherKind::DistantStorm => Some(d.cycles != 2),
+        WeatherKind::Balloons => Some(d.wraps == 2),
         _ => None,
     }
 }
@@ -475,10 +655,56 @@ pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f6
             let level = f64::from(d.level) * front * thin * (1.0 - 0.45 * d.fall);
             (d.x0 + wander + d.sway * sin(turn), d.y0, d.glyph, level)
         }
+        WeatherKind::Balloons => {
+            let x = d.x0 + d.sway * sin(TAU * (u + d.phase));
+            let y = d.y0 + 0.007 * sin(TAU * (u + d.phase + 0.3));
+            // A burst of flame now and then.
+            let burn = sin(TAU * (2.0 * u + d.phase)) > 0.3;
+            let level = if d.cycles == 0 || burn {
+                f64::from(d.level)
+            } else {
+                0.0
+            };
+            (x, y, d.glyph, level)
+        }
+        WeatherKind::Sunbeams => {
+            // Each shaft brightens and fades as clouds go by above.
+            let glow = 0.62 + 0.38 * sin(TAU * (u + 2.0 * d.phase));
+            if d.cycles == 1 {
+                let sink = 0.05 * u;
+                let fade = (u / 0.2).min((1.0 - u) / 0.2).min(1.0);
+                let x = d.x0 + d.sway * sink;
+                (x, d.y0 + sink, d.glyph, f64::from(d.level) * glow * fade)
+            } else {
+                let glyph = if d.sway > 0.0 { id('\\') } else { d.glyph };
+                let thin = 1.0 - 0.6 * d.fall;
+                (d.x0, d.y0, glyph, f64::from(d.level) * glow * thin)
+            }
+        }
+        WeatherKind::Searchlights => {
+            const SWEEPS: [(f64, f64, f64); 3] =
+                [(0.25, 0.4, 0.0), (-0.35, 0.34, 0.4), (0.3, 0.3, 0.7)];
+            let (middle, wide, lag) = SWEEPS[(d.cycles % 3) as usize];
+            let part = f64::from(d.glyph) - 1.0;
+            let a = middle + wide * sin(TAU * (u + d.phase + lag)) + 0.045 * part;
+            let glyph = match a {
+                _ if d.glyph == 1 => id('.'),
+                a if a > 0.24 => id('/'),
+                a if a < -0.24 => id('\\'),
+                _ => id('|'),
+            };
+            let thin = 1.0 - 0.9 * d.fall;
+            (
+                d.x0 + d.sway * sin(a),
+                d.y0 - d.fall * cos(a),
+                glyph,
+                f64::from(d.level) * thin,
+            )
+        }
         _ => return None,
     };
     let level = level.round();
-    let shown = level >= 1.0 && (0.0..1.0).contains(&x);
+    let shown = level >= 1.0 && (0.0..1.0).contains(&x) && y >= 0.0;
     Some(shown.then_some((x, y, glyph, level.min(6.0) as u8)))
 }
 
@@ -486,12 +712,15 @@ pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f6
 mod tests {
     use super::*;
 
-    const SHAPED: [WeatherKind; 5] = [
+    const SHAPED: [WeatherKind; 8] = [
         WeatherKind::Clouds,
         WeatherKind::DistantStorm,
         WeatherKind::Rainbow,
         WeatherKind::Aurora,
         WeatherKind::DustDevil,
+        WeatherKind::Balloons,
+        WeatherKind::Sunbeams,
+        WeatherKind::Searchlights,
     ];
 
     #[test]

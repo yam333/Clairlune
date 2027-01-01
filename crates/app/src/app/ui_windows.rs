@@ -65,7 +65,8 @@ impl App {
             bounds,
             self.proxy.clone(),
         ) {
-            Ok(w) => {
+            Ok(mut w) => {
+                w.page_state().open_groups = self.last_open_groups;
                 self.settings_window = Some(w);
                 self.refresh_window_thumb();
                 self.land_thumbs(theme);

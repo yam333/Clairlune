@@ -167,7 +167,8 @@ struct GenerateArgs {
     /// allow it. Lists the ids when unknown.
     #[arg(long, conflicts_with = "recipe")]
     weather: Option<String>,
-    /// Force a look: `line` (line art) or `dither` (light and dark masses).
+    /// Force a look: `line` (line art), `dither` (light and dark masses) or
+    /// `engraved` (ruled and hatched, like an old print).
     #[arg(long, conflicts_with = "recipe")]
     look: Option<String>,
     /// Force a zoom: `close` (Clawd as in 0.13), `wide` or `vast`.
@@ -178,11 +179,14 @@ struct GenerateArgs {
     contrast: Option<String>,
     /// Force a palette: `classic` (the default), `nord`, `gruvbox`,
     /// `catppuccin`, `solarized`, `rose_pine`, `tokyo_night`, `phosphor`,
-    /// `amber`, `everforest`, `kanagawa` or `dracula`.
+    /// `amber`, `everforest`, `kanagawa`, `dracula`, `monokai`, `one_dark`,
+    /// `ayu`, `zenburn`, `synthwave`, `flexoki`, `blueprint`, `sepia`, `ink`
+    /// or `lcd`.
     #[arg(long, conflicts_with = "recipe")]
     palette: Option<String>,
     /// Force a letter set: `text` (the default), `braille`, `blocks`,
-    /// `lines`, `kana`, `shapes` or `hex`.
+    /// `lines`, `kana`, `shapes`, `hex`, `binary`, `greek`, `cyrillic`,
+    /// `arrows`, `maths`, `circles`, `tiles`, `stitches`, `pipes` or `apl`.
     #[arg(long, conflicts_with = "recipe")]
     letters: Option<String>,
     /// Put a rare moment in the scene: `comet`, `whale`, `dragon`, `saucer`,

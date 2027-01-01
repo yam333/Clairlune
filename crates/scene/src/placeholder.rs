@@ -586,6 +586,171 @@ pub const YARN_BASKET: PixelMap = PixelMap {
     ],
 };
 
+/// An umbrella left open on the ground (project art, CC BY 4.0).
+pub const UMBRELLA_REST: PixelMap = PixelMap {
+    width: 17,
+    height: 9,
+    rows: &[
+        ".......K.........",
+        "....RRPPPRR......",
+        "..RRRPPPPPRRR....",
+        ".PRRRPPPPPRRRP...",
+        "PPPRRPPPPPRRPPP..",
+        "PPPRRPPPPPRRPPP..",
+        "D.PP.DD.DD.PP.D..",
+        ".......w.....w...",
+        "........wwwwww...",
+    ],
+    colors: &[
+        ('R', KITE_RED),
+        ('P', BRASS),
+        ('D', KITE_RED),
+        ('K', INK_DARK),
+        ('w', WOOD_DARK),
+    ],
+};
+
+/// A chopping block, cut wood round its foot: the set piece for chopping
+/// firewood (project art, CC BY 4.0).
+pub const CHOPPING_BLOCK: PixelMap = PixelMap {
+    width: 11,
+    height: 7,
+    rows: &[
+        ".BBBBBBBBB.",
+        "BBBWWBBWBBB",
+        "wBBBBBBBBBw",
+        "wwWwwwWwwww",
+        "wWwwwwwwWww",
+        "wwwwWwwwwww",
+        "wwWwwwwWwww",
+    ],
+    colors: &[('B', BRASS), ('W', WOOD), ('w', WOOD_DARK)],
+};
+
+/// A pair of bongos (project art, CC BY 4.0).
+pub const BONGOS: PixelMap = PixelMap {
+    width: 13,
+    height: 7,
+    rows: &[
+        ".PPPPP..PPPP.",
+        "PPPPPPPPPPPPP",
+        "WWWWWWwWWWWWw",
+        "BBBBBBwBBBBBw",
+        "WWWWWWwWWWWWw",
+        ".WWWWw..WWWw.",
+        ".WWWWw..WWWw.",
+    ],
+    colors: &[
+        ('P', PAGE_LINE),
+        ('W', WOOD),
+        ('B', BRASS),
+        ('w', WOOD_DARK),
+    ],
+};
+
+/// A barbell at rest (project art, CC BY 4.0).
+pub const BARBELL: PixelMap = PixelMap {
+    width: 23,
+    height: 9,
+    rows: &[
+        "..rK...............rK..",
+        "..rK...............rK..",
+        "RRrK...............rKRR",
+        "RRrK...............rKRR",
+        "RRrKsssssssssssssssrKRR",
+        "RRrK...............rKRR",
+        "RRrK...............rKRR",
+        "..rK...............rK..",
+        "..rK...............rK..",
+    ],
+    colors: &[
+        ('R', KITE_RED),
+        ('r', BRASS),
+        ('K', INK_DARK),
+        ('s', STEEL_DARK),
+    ],
+};
+
+/// A treasure chest, its lid up, gold to the brim (project art, CC BY 4.0).
+pub const TREASURE_CHEST: PixelMap = PixelMap {
+    width: 13,
+    height: 11,
+    rows: &[
+        ".WWWWWWWWWWW.",
+        "WwwwwwwwwwwwW",
+        "WwwwwwwwwwwwW",
+        "WWWWWWWWWWWWW",
+        "..B.BPBB.BB..",
+        ".BBBPBBBBPBB.",
+        "WWWWWWBWWWWWW",
+        "WWwWWBBBWWwWW",
+        "WWwWWWBWWWwWW",
+        "WWwWWWWWWWwWW",
+        "wwwwwwwwwwwww",
+    ],
+    colors: &[('W', WOOD), ('w', WOOD_DARK), ('B', BRASS), ('P', PAGE)],
+};
+
+/// A skateboard (project art, CC BY 4.0).
+pub const SKATEBOARD: PixelMap = PixelMap {
+    width: 21,
+    height: 4,
+    rows: &[
+        "HH.................HH",
+        ".hHHHHHHHHHHHHHHHHHh.",
+        "...hhhhhhhhhhhhhhh...",
+        "...PP...........PP...",
+    ],
+    colors: &[('H', HAT), ('h', HAT_DARK), ('P', BRASS)],
+};
+
+/// A hoop leaning on its stand of a stick (project art, CC BY 4.0).
+pub const HOOP_REST: PixelMap = PixelMap {
+    width: 13,
+    height: 13,
+    rows: &[
+        "....RRRPP....",
+        "..RR.....PR..",
+        ".R.........R.",
+        ".P.........R.",
+        "R...........P",
+        "R...........P",
+        "P...........R",
+        "P...........R",
+        "R...........R",
+        ".R.........P.",
+        ".R.........P.",
+        "..PP.....RR..",
+        "....RRRRR....",
+    ],
+    colors: &[('R', KITE_RED), ('P', BRASS)],
+};
+
+/// A puzzle cube, a few turns to go (project art, CC BY 4.0).
+pub const PUZZLE_CUBE: PixelMap = PixelMap {
+    width: 10,
+    height: 10,
+    rows: &[
+        "KKKKKKKKKK",
+        "KRRKBBKHHK",
+        "KRRKBBKHHK",
+        "KKKKKKKKKK",
+        "KBBKBBKRRK",
+        "KBBKBBKRRK",
+        "KKKKKKKKKK",
+        "KHHKPPKBBK",
+        "KHHKPPKBBK",
+        "KKKKKKKKKK",
+    ],
+    colors: &[
+        ('K', INK_DARK),
+        ('B', BRASS),
+        ('R', KITE_RED),
+        ('H', HAT),
+        ('P', PAGE),
+    ],
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -622,6 +787,14 @@ mod tests {
             FOX,
             LAPTOP,
             YARN_BASKET,
+            UMBRELLA_REST,
+            CHOPPING_BLOCK,
+            BONGOS,
+            BARBELL,
+            TREASURE_CHEST,
+            SKATEBOARD,
+            HOOP_REST,
+            PUZZLE_CUBE,
         ] {
             assert_eq!(map.rows.len() as u32, map.height);
             for row in map.rows {

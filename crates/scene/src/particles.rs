@@ -318,6 +318,26 @@ pub enum WeatherKind {
     Aurora,
     /// Dust devils turning over dry ground.
     DustDevil,
+    /// Hail, hopping where it lands.
+    Hail,
+    /// Heavy rain, splashing on the ground.
+    Downpour,
+    /// Gusts of wind, curling as they go.
+    Gusts,
+    /// Geese in a V (by day).
+    Geese,
+    /// Starlings in one great turning flock (not at noon or at night).
+    Starlings,
+    /// Bees about the flowers (by day).
+    Bees,
+    /// Moths about after dark.
+    Moths,
+    /// Hot-air balloons far off (by day).
+    Balloons,
+    /// Shafts of sunlight (by day).
+    Sunbeams,
+    /// Searchlights sweeping the sky (after dark).
+    Searchlights,
 }
 
 impl WeatherKind {
@@ -355,6 +375,16 @@ impl WeatherKind {
             "rainbow" => Some(WeatherKind::Rainbow),
             "aurora" => Some(WeatherKind::Aurora),
             "dust_devil" => Some(WeatherKind::DustDevil),
+            "hail" => Some(WeatherKind::Hail),
+            "downpour" => Some(WeatherKind::Downpour),
+            "gusts" => Some(WeatherKind::Gusts),
+            "geese" => Some(WeatherKind::Geese),
+            "starlings" => Some(WeatherKind::Starlings),
+            "bees" => Some(WeatherKind::Bees),
+            "moths" => Some(WeatherKind::Moths),
+            "balloons" => Some(WeatherKind::Balloons),
+            "sunbeams" => Some(WeatherKind::Sunbeams),
+            "searchlights" => Some(WeatherKind::Searchlights),
             _ => None,
         }
     }
@@ -382,6 +412,12 @@ impl WeatherKind {
                 | WeatherKind::DistantStorm
                 | WeatherKind::Aurora
                 | WeatherKind::DustDevil
+                | WeatherKind::Hail
+                | WeatherKind::Downpour
+                | WeatherKind::Gusts
+                | WeatherKind::Geese
+                | WeatherKind::Starlings
+                | WeatherKind::Searchlights
         )
     }
 
@@ -397,11 +433,18 @@ impl WeatherKind {
             | WeatherKind::Fireworks
             | WeatherKind::Wisps
             | WeatherKind::Bats
-            | WeatherKind::Aurora => dark,
+            | WeatherKind::Aurora
+            | WeatherKind::Moths
+            | WeatherKind::Searchlights => dark,
             WeatherKind::Birds
             | WeatherKind::Butterflies
             | WeatherKind::Dragonflies
-            | WeatherKind::Rainbow => !dark,
+            | WeatherKind::Rainbow
+            | WeatherKind::Geese
+            | WeatherKind::Bees
+            | WeatherKind::Balloons
+            | WeatherKind::Sunbeams => !dark,
+            WeatherKind::Starlings => !matches!(tod, T::Noon | T::Night),
             _ => true,
         }
     }
@@ -475,7 +518,17 @@ pub fn weather_set(kind: WeatherKind, seed: u64, aspect: f64, pace: u8) -> Vec<D
                 | WeatherKind::DistantStorm
                 | WeatherKind::Rainbow
                 | WeatherKind::Aurora
-                | WeatherKind::DustDevil => d.fall,
+                | WeatherKind::DustDevil
+                | WeatherKind::Hail
+                | WeatherKind::Downpour
+                | WeatherKind::Gusts
+                | WeatherKind::Geese
+                | WeatherKind::Starlings
+                | WeatherKind::Bees
+                | WeatherKind::Moths
+                | WeatherKind::Balloons
+                | WeatherKind::Sunbeams
+                | WeatherKind::Searchlights => d.fall,
             };
         }
     }
@@ -545,7 +598,17 @@ fn old_weather_set(kind: WeatherKind, seed: u64, aspect: f64) -> Vec<Drop> {
         | WeatherKind::DistantStorm
         | WeatherKind::Rainbow
         | WeatherKind::Aurora
-        | WeatherKind::DustDevil => {
+        | WeatherKind::DustDevil
+        | WeatherKind::Hail
+        | WeatherKind::Downpour
+        | WeatherKind::Gusts
+        | WeatherKind::Geese
+        | WeatherKind::Starlings
+        | WeatherKind::Bees
+        | WeatherKind::Moths
+        | WeatherKind::Balloons
+        | WeatherKind::Sunbeams
+        | WeatherKind::Searchlights => {
             unreachable!("made by local_weather")
         }
     };
@@ -740,7 +803,17 @@ fn old_weather_set(kind: WeatherKind, seed: u64, aspect: f64) -> Vec<Drop> {
                 | WeatherKind::DistantStorm
                 | WeatherKind::Rainbow
                 | WeatherKind::Aurora
-                | WeatherKind::DustDevil => {
+                | WeatherKind::DustDevil
+                | WeatherKind::Hail
+                | WeatherKind::Downpour
+                | WeatherKind::Gusts
+                | WeatherKind::Geese
+                | WeatherKind::Starlings
+                | WeatherKind::Bees
+                | WeatherKind::Moths
+                | WeatherKind::Balloons
+                | WeatherKind::Sunbeams
+                | WeatherKind::Searchlights => {
                     unreachable!("made by local_weather")
                 }
             }
@@ -894,7 +967,17 @@ fn drop_state(kind: WeatherKind, d: &Drop, t_ms: u64) -> (f64, f64, u8, u8) {
         | WeatherKind::DistantStorm
         | WeatherKind::Rainbow
         | WeatherKind::Aurora
-        | WeatherKind::DustDevil => crate::local_weather::state(kind, d, t_ms)
+        | WeatherKind::DustDevil
+        | WeatherKind::Hail
+        | WeatherKind::Downpour
+        | WeatherKind::Gusts
+        | WeatherKind::Geese
+        | WeatherKind::Starlings
+        | WeatherKind::Bees
+        | WeatherKind::Moths
+        | WeatherKind::Balloons
+        | WeatherKind::Sunbeams
+        | WeatherKind::Searchlights => crate::local_weather::state(kind, d, t_ms)
             .flatten()
             .unwrap_or((d.x0, d.y0, d.glyph, 0)),
         WeatherKind::Sparkle => {

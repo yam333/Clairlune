@@ -1,0 +1,34 @@
+# Solving a puzzle cube, turn by turn, until every sticker matches.
+id = "puzzle_cube"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "indoor", "cliff"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk", "night"]
+weather = ["none", "stars", "birds", "leaves", "petals", "fog", "sparkle", "snow"]
+
+[motion]
+type = "stationary"
+
+[animation]
+start = "twist"
+
+[animation.states.twist]
+loop = true
+dwell_s = [3, 6]
+next = { think = 0.65, solved = 0.35 }
+
+[animation.states.think]
+loop = true
+dwell_s = [1.6, 3.2]
+next = { twist = 0.7, solved = 0.3 }
+
+# One-shot: the last turns, and it's done.
+[animation.states.solved]
+next = { twist = 1.0 }
+
+[gif]
+loop_script = ["twist", "think", "solved"]
+
+[unattended]
+props = ["puzzle_cube"]

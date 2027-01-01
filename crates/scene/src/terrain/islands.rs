@@ -14,7 +14,7 @@ use crate::noise::fbm2;
 const SEA: [u8; 4] = [id('.'), id('-'), id('~'), id('=')];
 
 /// The sea line, relative to the horizon.
-const SEA_LINE: f64 = -0.06;
+pub(crate) const SEA_LINE: f64 = -0.06;
 
 /// Islets: low humps, mostly under the sea line.
 const ISLETS: Layer = Layer {

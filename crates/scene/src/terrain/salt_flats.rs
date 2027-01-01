@@ -25,7 +25,7 @@ const HILLS: Layer = Layer {
 };
 
 /// Where the salt starts, above the horizon (the platform line).
-const FLAT: f64 = 0.055;
+pub(crate) const FLAT: f64 = 0.055;
 
 /// The polygon a point of the plain belongs to: the nearest of a jittered
 /// lattice of centres, by its lattice cell. Distances shrink toward the

@@ -1,0 +1,42 @@
+# Chopping firewood on a block: the axe goes up, comes down, and the log falls
+# in two.
+id = "chop_wood"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "slope"]
+surface = ["grass", "snow", "wood"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "snow", "leaves", "birds", "fog", "petals"]
+
+[motion]
+type = "stationary"
+
+[character]
+headroom = 9
+
+[props.chopping_block]
+attach = "either_side"
+
+[animation]
+start = "ready"
+
+[animation.states.ready]
+loop = true
+dwell_s = [1.6, 3.2]
+next = { chop = 1.0 }
+
+# One-shot: up, and down.
+[animation.states.chop]
+next = { rest = 1.0 }
+
+[animation.states.rest]
+loop = true
+dwell_s = [2, 4]
+next = { ready = 1.0 }
+
+[gif]
+loop_script = ["ready", "chop", "rest"]
+
+[unattended]
+props = ["chopping_block"]

@@ -1,0 +1,39 @@
+# Playing with a yo-yo: down and up, asleep at the end of its string, and all
+# the way round.
+id = "yo_yo"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "indoor", "cliff"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk"]
+weather = ["none", "birds", "butterflies", "petals", "leaves", "seeds", "snow"]
+
+[motion]
+type = "stationary"
+face = "open"
+
+[character]
+headroom = 6
+
+[animation]
+start = "bounce"
+
+[animation.states.bounce]
+loop = true
+dwell_s = [3, 6]
+next = { sleep = 0.5, world = 0.5 }
+
+[animation.states.sleep]
+loop = true
+dwell_s = [1, 2]
+next = { bounce = 0.7, world = 0.3 }
+
+# One-shot: round the world.
+[animation.states.world]
+next = { bounce = 1.0 }
+
+[gif]
+loop_script = ["bounce", "sleep", "world"]
+
+[unattended]
+props = ["book_closed"]

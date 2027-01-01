@@ -82,6 +82,14 @@ fn prop_kind(id: &str) -> Option<SpriteKind> {
         "yoga_mat" => Some(SpriteKind::YogaMat),
         "laptop" => Some(SpriteKind::Laptop),
         "yarn_basket" => Some(SpriteKind::YarnBasket),
+        "umbrella_rest" => Some(SpriteKind::UmbrellaRest),
+        "chopping_block" => Some(SpriteKind::ChoppingBlock),
+        "bongos" => Some(SpriteKind::Bongos),
+        "barbell" => Some(SpriteKind::Barbell),
+        "treasure_chest" => Some(SpriteKind::TreasureChest),
+        "skateboard" => Some(SpriteKind::Skateboard),
+        "hoop_rest" => Some(SpriteKind::HoopRest),
+        "puzzle_cube" => Some(SpriteKind::PuzzleCube),
         _ => None,
     }
 }

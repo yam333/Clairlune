@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "meditate",
-  "archetype": "ruins",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "snowballs",
+  "archetype": "mountains",
   "light_tod": "morning",
   "dark_tod": "dusk",
   "platform": "rock_ledge",
   "props": [
-    "stone_pile"
+    "snowman"
   ],
-  "weather": "seeds",
+  "weather": "clouds",
   "composition": {
     "horizon_pm": 641,
     "focus_x_pm": 650,

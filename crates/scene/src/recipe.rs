@@ -26,9 +26,10 @@ pub const ARCHETYPES: [&str; crate::archetype::ARCHETYPE_INFO.len()] = {
     ids
 };
 
-/// How a scene can be drawn: `line` (glyph line art, the original) or
-/// `dither` (brightness as glyph density, dithered between sizes).
-pub const LOOKS: [&str; 2] = ["line", "dither"];
+/// How a scene can be drawn: `line` (glyph line art, the original),
+/// `dither` (brightness as glyph density, dithered between sizes) or
+/// `engraved` (ruled skies and hatched land, as in an old print).
+pub const LOOKS: [&str; 3] = ["line", "dither", "engraved"];
 /// Ink contrast, softest first.
 pub const CONTRASTS: [&str; 3] = ["soft", "normal", "high"];
 /// How far back the camera stands: `close` (Clawd at the size he has always

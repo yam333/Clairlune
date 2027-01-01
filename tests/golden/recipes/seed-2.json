@@ -5,14 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "bubbles",
-  "archetype": "volcano",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "play_flute",
+  "archetype": "savanna",
   "light_tod": "morning",
-  "dark_tod": null,
-  "platform": "rock_ledge",
-  "props": [],
-  "weather": "cinders",
+  "dark_tod": "night",
+  "platform": "earth_bank",
+  "props": [
+    "music_stand"
+  ],
+  "weather": "dust_devil",
   "composition": {
     "horizon_pm": 672,
     "focus_x_pm": 694,
@@ -28,5 +30,5 @@
     "light": "paper_day",
     "dark": "ember_night"
   },
-  "look": "dither"
+  "look": "engraved"
 }

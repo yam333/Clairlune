@@ -86,29 +86,34 @@ fn the_pace_is_the_same_on_every_screen() {
 
 #[test]
 fn the_land_moves_and_the_far_peaks_stay() {
-    let r = hike(4);
-    let pkg = ScenePackage::capture(&r, W, H).unwrap();
-    let g = pkg.graph(Theme::Dark).unwrap();
-    let j = g.journey.as_ref().unwrap();
-    // Nearer layers go faster; nothing has moved at the start of the loop.
-    let speed = |i: usize| u64::from(j.layers[i].cols * j.layers[i].turns);
-    assert!(speed(j.layers.len() - 1) > speed(0));
-    for i in 0..j.layers.len() {
-        assert_eq!(j.offset_px(i, g.grid.cell_w, 0), 0);
-        assert_eq!(j.offset_px(i, g.grid.cell_w, j.loop_ms), 0);
+    for look in clairlune_scene::recipe::LOOKS {
+        let mut r = hike(4);
+        r.look = look.into();
+        let pkg = ScenePackage::capture(&r, W, H).unwrap();
+        let g = pkg.graph(Theme::Dark).unwrap();
+        let j = g.journey.as_ref().unwrap();
+        // Nearer layers go faster; nothing has moved at the start of the loop.
+        let speed = |i: usize| u64::from(j.layers[i].cols * j.layers[i].turns);
+        assert!(speed(j.layers.len() - 1) > speed(0));
+        for i in 0..j.layers.len() {
+            assert_eq!(j.offset_px(i, g.grid.cell_w, 0), 0);
+            assert_eq!(j.offset_px(i, g.grid.cell_w, j.loop_ms), 0);
+        }
+        let a = pkg.frame(Theme::Dark, false, 0, Clock::Live).unwrap().0;
+        let b = pkg.frame(Theme::Dark, false, 2_000, Clock::Live).unwrap().0;
+        let w = W as usize;
+        let changed_rows = (0..H as usize)
+            .filter(|&y| a.pixels[y * w..(y + 1) * w] != b.pixels[y * w..(y + 1) * w])
+            .count();
+        // (The dithered land leaves much of itself blank.)
+        let most = if look == "dither" { 8 } else { 4 };
+        assert!(
+            changed_rows > H as usize / most,
+            "{look}: only {changed_rows} rows moved"
+        );
+        // The top rows are sky over the still far peaks: they don't move.
+        assert_eq!(a.pixels[..w * 10], b.pixels[..w * 10]);
     }
-    let a = pkg.frame(Theme::Dark, false, 0, Clock::Live).unwrap().0;
-    let b = pkg.frame(Theme::Dark, false, 2_000, Clock::Live).unwrap().0;
-    let w = W as usize;
-    let changed_rows = (0..H as usize)
-        .filter(|&y| a.pixels[y * w..(y + 1) * w] != b.pixels[y * w..(y + 1) * w])
-        .count();
-    assert!(
-        changed_rows > H as usize / 4,
-        "only {changed_rows} rows moved"
-    );
-    // The top rows are sky over the still far peaks: they don't move.
-    assert_eq!(a.pixels[..w * 10], b.pixels[..w * 10]);
 }
 
 #[test]

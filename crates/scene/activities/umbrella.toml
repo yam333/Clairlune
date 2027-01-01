@@ -1,0 +1,38 @@
+# Out in the rain under a big umbrella: watching it come down, twirling the
+# umbrella, a hand out to feel how hard it rains.
+id = "umbrella"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "cliff"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk", "night"]
+weather = ["rain", "downpour", "hail"]
+
+[motion]
+type = "stationary"
+
+[character]
+headroom = 10
+
+[animation]
+start = "stand"
+
+[animation.states.stand]
+loop = true
+dwell_s = [4, 8]
+next = { twirl = 0.6, feel = 0.4 }
+
+[animation.states.twirl]
+loop = true
+dwell_s = [1.5, 3]
+next = { stand = 0.7, feel = 0.3 }
+
+# One-shot.
+[animation.states.feel]
+next = { stand = 1.0 }
+
+[gif]
+loop_script = ["stand", "twirl", "feel"]
+
+[unattended]
+props = ["umbrella_rest"]

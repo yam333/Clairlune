@@ -520,12 +520,13 @@ pub(crate) fn page(
             };
             ui.add_enabled_ui(editable, |ui| {
                 group(ui, "Landscapes");
-                pic_tiles(
+                pic_groups(
                     ui,
                     theme,
                     &mut content.archetypes,
                     &LANDSCAPES,
-                    Empty::All,
+                    &LANDSCAPE_GROUPS,
+                    &mut ps.open_groups.0,
                     "",
                     lands,
                 );

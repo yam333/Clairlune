@@ -181,6 +181,11 @@ fn build_scene(
         group_cx,
         tod,
         unsheltered: std::cell::RefCell::new(vec![None; cols as usize]),
+        ridges: std::cell::RefCell::new(Vec::new()),
+        texture: std::cell::RefCell::new(vec![Cell::default(); (cols * rows) as usize]),
+        strips: std::cell::RefCell::new(Vec::new()),
+        afloat: std::cell::RefCell::new(Vec::new()),
+        stands: std::cell::RefCell::new(None),
     };
     let co = &ctx.co;
 
@@ -256,7 +261,7 @@ fn build_scene(
     // on its nearest layer instead). ----
     // (What it paints is the ground the group stands on: the dithered look
     // keeps it readable.)
-    let before_platform = (recipe.look == "dither").then(|| cells.clone());
+    let before_platform = (recipe.look != "line").then(|| cells.clone());
     if journeyed.is_none() {
         terrain::platform(&recipe.archetype, &ctx, &mut cells);
     }
@@ -324,26 +329,33 @@ fn build_scene(
     }
 
     // ---- The look (line art as painted, or dithered masses) and contrast. ----
-    if recipe.look == "dither" {
+    if recipe.look != "line" {
         let land_line = ctx.land_line(&sky_limit);
+        let stands = ctx.stands.borrow();
         let ground: Vec<bool> = match &before_platform {
             Some(before) => before.iter().zip(&cells).map(|(a, b)| a != b).collect(),
             None => vec![false; cells.len()],
         };
-        crate::look::dither(
+        let redraw = match recipe.look.as_str() {
+            "engraved" => crate::look::engrave,
+            _ => crate::look::dither,
+        };
+        redraw(
             &ctx,
             &mut cells,
-            &crate::look::Dither {
+            &crate::look::Painted {
                 sky_limit: &land_line,
                 theme: opts.theme,
                 tod,
                 contrast: &recipe.contrast,
                 dome: &dome,
                 sea_top: terrain::sea_line(&recipe.archetype, &ctx),
+                still_top: terrain::still_line(&recipe.archetype, &ctx),
                 ground: &ground,
                 standing: crate::archetype::archetype(&recipe.archetype)
                     .is_some_and(|a| a.silhouettes)
-                    .then_some(sky_limit.as_slice()),
+                    .then_some(stands.as_deref().unwrap_or(&sky_limit)),
+                afloat: &ctx.afloat.borrow(),
                 drawn_land: terrain::drawn_land(&recipe.archetype),
             },
         );
@@ -458,10 +470,14 @@ fn build_scene(
         };
         let mut layers = j.layers;
         for l in &mut layers {
-            if recipe.look == "dither" {
-                crate::look::dither_strip(&mut l.cells, l.cols, opts.theme, &recipe.contrast);
-            } else {
-                crate::look::line_contrast(&mut l.cells, &recipe.contrast);
+            match recipe.look.as_str() {
+                "dither" => {
+                    crate::look::dither_strip(&mut l.cells, l.cols, opts.theme, &recipe.contrast);
+                }
+                "engraved" => {
+                    crate::look::engrave_strip(&ctx, l, opts.theme, &recipe.contrast);
+                }
+                _ => crate::look::line_contrast(&mut l.cells, &recipe.contrast),
             }
         }
         // The loop: as long as the ground underfoot takes to come round at

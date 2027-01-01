@@ -47,7 +47,7 @@ const WOODS: Layer = Layer {
 };
 
 /// The far shore, where the water begins (normalised, from the horizon).
-const WATER_LINE: f64 = -0.05;
+pub(crate) const WATER_LINE: f64 = -0.05;
 
 const REED: [&str; 3] = ["\\|/", " | ", " | "];
 const REED_SMALL: [&str; 2] = ["|/", "| "];

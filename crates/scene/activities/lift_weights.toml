@@ -1,0 +1,41 @@
+# Lifting a barbell over the head, holding it there, and a breather after.
+id = "lift_weights"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "indoor"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "birds", "leaves", "dust", "petals", "fog"]
+
+[motion]
+type = "stationary"
+
+[character]
+headroom = 8
+
+[animation]
+start = "rest"
+
+[animation.states.rest]
+loop = true
+dwell_s = [2, 4]
+next = { lift = 1.0 }
+
+# One-shot.
+[animation.states.lift]
+next = { hold = 1.0 }
+
+[animation.states.hold]
+loop = true
+dwell_s = [1.5, 3]
+next = { down = 1.0 }
+
+# One-shot.
+[animation.states.down]
+next = { rest = 0.6, lift = 0.4 }
+
+[gif]
+loop_script = ["rest", "lift", "hold", "down"]
+
+[unattended]
+props = ["barbell"]

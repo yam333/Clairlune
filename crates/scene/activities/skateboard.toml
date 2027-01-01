@@ -1,0 +1,37 @@
+# On a skateboard: rocking to keep the balance, a jump, a flip.
+id = "skateboard"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop"]
+surface = ["roof", "rock", "wood"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "birds", "leaves", "petals", "confetti"]
+
+[motion]
+type = "stationary"
+face = "open"
+
+[character]
+headroom = 14
+
+[animation]
+start = "ride"
+
+[animation.states.ride]
+loop = true
+dwell_s = [2.5, 5]
+next = { ollie = 0.55, flip = 0.45 }
+
+# One-shots.
+[animation.states.ollie]
+next = { ride = 0.7, flip = 0.3 }
+
+[animation.states.flip]
+next = { ride = 1.0 }
+
+[gif]
+loop_script = ["ride", "ollie", "flip"]
+
+[unattended]
+props = ["skateboard"]

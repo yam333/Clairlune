@@ -138,7 +138,7 @@ JPEG, WebP, GIF, BMP or TIFF), or click **Inspire** to try built-in samples.
 On the right, tune output width, row density, character ramp (standard,
 70-level detailed, dithered, 2×4 braille dots, blocks, box lines, katakana,
 shapes, hex, or your own custom characters), contrast, brightness, polarity,
-colour (any of Clairlune's 12 light/dark palettes, your photo's own colours,
+colour (any of Clairlune's light/dark palettes, your photo's own colours,
 black, white, or None for a transparent PNG), optional **Live weather**, and
 Contain or Cover screen fit.
 
@@ -167,17 +167,18 @@ window.
   when an app covers the screen, and on the Mac Lighter on Retina screens
   (half the resolution: a quarter of the memory, with slightly softer text).
 - **Clawd:** Clawd on or off.
-- **Content:** which landscapes (each tile shows that landscape), activities
-  and weather to pick from (some weather only comes with the landscapes it
-  belongs to: sea spray, sandstorms, tumbleweed, cinders, sky lanterns,
-  fireworks, glowing spores, wisps, bats, spindrift, dragonflies, clouds,
-  distant storms, rainbows, auroras, dust devils), the look
-  (line art or dithered), contrast, the colours (Clairlune's own, or one or
-  more palettes such as Nord, Gruvbox, Everforest, Kanagawa, Dracula or green
-  phosphor, each with a light and a dark version), the letters the scenes are
-  drawn in (text, braille, blocks, lines, katakana, shapes or hex), and zoom
-  (Clawd up close, smaller, or tiny in a huge landscape). With several colours
-  or letter sets on, each wallpaper picks one.
+- **Content:** which landscapes (each tile shows that landscape, and the
+  groups fold open and shut), activities and weather to pick from. Click one
+  to turn it on or off, or hold the button down and drag over several. Some
+  weather only comes with the landscapes it belongs to, such as sea spray,
+  sandstorms, sky lanterns, fireworks, bats, auroras, bees, hot-air balloons
+  and searchlights. Also here: the look (line art, dithered or engraved),
+  contrast, the colours (Clairlune's own, or one or more palettes such as
+  Nord, Gruvbox, Everforest, Kanagawa, Dracula, Monokai or green phosphor,
+  each with a light and a dark version), the letters the scenes are drawn in
+  (text, braille, blocks, katakana, Greek, Cyrillic, arrows, cross stitch and
+  more), and zoom (Clawd up close, smaller, or tiny in a huge landscape).
+  With several looks, colours or letter sets on, each wallpaper picks one.
 - **Archive** and **Export:** how long past wallpapers are kept, and where
   saved PNGs and GIFs go (Choose… opens the system's folder picker; Copy puts
   the current PNG straight on the clipboard). Saved images are signed in a

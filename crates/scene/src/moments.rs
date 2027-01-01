@@ -67,6 +67,12 @@ pub const MOMENTS: [Moment; 6] = [
             "icebergs",
             "hot_springs",
             "castle",
+            "saguaros",
+            "stone_heads",
+            "vineyard",
+            "alpine_village",
+            "suspension_bridge",
+            "shipwreck",
         ],
         when: When::AfterDark,
         sky: true,
@@ -74,7 +80,14 @@ pub const MOMENTS: [Moment; 6] = [
     Moment {
         id: "whale",
         name: "Whale",
-        landscapes: &["shore", "islands", "lighthouse", "fjord", "icebergs"],
+        landscapes: &[
+            "shore",
+            "islands",
+            "lighthouse",
+            "fjord",
+            "icebergs",
+            "sea_stacks",
+        ],
         when: When::Any,
         sky: false,
     },
@@ -94,6 +107,10 @@ pub const MOMENTS: [Moment; 6] = [
             "lantern_lake",
             "hot_springs",
             "rice_terraces",
+            "sea_stacks",
+            "stone_heads",
+            "suspension_bridge",
+            "alpine_village",
         ],
         when: When::Any,
         sky: true,
@@ -113,6 +130,10 @@ pub const MOMENTS: [Moment; 6] = [
             "salt_flats",
             "sunflowers",
             "pyramids",
+            "saguaros",
+            "stone_heads",
+            "vineyard",
+            "shipwreck",
         ],
         when: When::AfterDark,
         sky: true,
@@ -134,6 +155,9 @@ pub const MOMENTS: [Moment; 6] = [
             "zen_garden",
             "sunflowers",
             "rice_terraces",
+            "vineyard",
+            "alpine_village",
+            "suspension_bridge",
         ],
         when: When::Day,
         sky: true,
@@ -163,6 +187,10 @@ pub const MOMENTS: [Moment; 6] = [
             "rice_terraces",
             "castle",
             "treehouses",
+            "vineyard",
+            "alpine_village",
+            "saguaros",
+            "stone_heads",
         ],
         when: When::Any,
         sky: false,
@@ -170,7 +198,7 @@ pub const MOMENTS: [Moment; 6] = [
 ];
 
 /// Weather that fills the sky a moment would be in.
-const SKY_WEATHER: [&str; 12] = [
+const SKY_WEATHER: [&str; 19] = [
     "rain",
     "blizzard",
     "sandstorm",
@@ -183,6 +211,13 @@ const SKY_WEATHER: [&str; 12] = [
     "rainbow",
     "aurora",
     "bats",
+    "hail",
+    "downpour",
+    "geese",
+    "starlings",
+    "balloons",
+    "sunbeams",
+    "searchlights",
 ];
 
 pub fn moment(id: &str) -> Option<&'static Moment> {
@@ -227,7 +262,7 @@ pub(crate) fn pick(recipe: &SceneRecipe, times: &[TimeOfDay]) -> Option<&'static
     let mut rng = Rng::stream(recipe.seed, "moment");
     // (Not every scene has one that suits it: this comes to about one scene
     // in two hundred overall.)
-    if !rng.chance(1, 120) {
+    if !rng.chance(1, 100) {
         return None;
     }
     let fits: Vec<&'static Moment> = MOMENTS
@@ -752,13 +787,13 @@ pub(crate) fn paint(ctx: &Ctx, cells: &mut [Cell], sky: &[f64], group_top: i64) 
     }
 }
 
-/// In the dithered look, where the sky is all marks itself: clears it round
+/// In the looks where the sky is all marks itself: clears it round
 /// wherever a moment's shape goes over the loop, so the shape is seen.
 pub(crate) fn clear_way(ctx: &Ctx, cells: &mut [Cell], e: &Emitter) {
     let EmitterKind::Moment(kind) = e.kind else {
         return;
     };
-    if ctx.recipe.look != "dither" || kind == MomentKind::Eclipse {
+    if ctx.recipe.look == "line" || kind == MomentKind::Eclipse {
         return;
     }
     let g = &ctx.co.g;

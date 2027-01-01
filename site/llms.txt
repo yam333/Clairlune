@@ -6,7 +6,7 @@ Clairlune is distinct from Claude Debussy's piano piece *Clair de lune*. It is d
 
 ## Key Capabilities
 
-- Seeded procedural ASCII-art landscapes with biome-specific weather, light/dark colour palettes, swappable character sets (ASCII, 2x4 Braille, Katakana, box-drawing, blocks, shapes, hex), and an optional pixel-art Clawd character.
+- Seeded procedural ASCII-art landscapes with biome-specific weather, light/dark colour palettes, swappable character sets (ASCII, 2x4 Braille, Katakana, box-drawing, blocks, shapes, hex, Greek, Cyrillic, arrows, cross stitch, and others), and an optional pixel-art Clawd character.
 - Byte-identical cross-platform rendering using `skrifa` font outlines, 8×8 supersampled coverage in plain f64, and `libm` math.
 - Incremental dirty-tile live desktop wallpaper playback behind desktop icons, pausing behind full-screen and maximized apps, while the computer is locked, and (optionally) on battery.
 - Multi-monitor support: independent scenes per display at native resolution, or a single spanned landscape across displays.

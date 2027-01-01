@@ -5,14 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "photography",
-  "archetype": "fjord",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "sledding",
+  "archetype": "snowfield",
   "light_tod": "golden_hour",
   "dark_tod": "dusk",
-  "platform": "rock_ledge",
+  "platform": "ice_shelf",
   "props": [],
-  "weather": "snow",
+  "weather": "spindrift",
   "composition": {
     "horizon_pm": 696,
     "focus_x_pm": 510,
@@ -22,10 +22,13 @@
     "cliff_layers": 3,
     "prop_left": false,
     "motion_speed_cc": 0,
-    "pace_half_pm": 0
+    "pace_half_pm": 0,
+    "journey_pace_c": 825,
+    "landmark": "dome"
   },
   "palette": {
     "light": "paper_day",
     "dark": "ember_night"
-  }
+  },
+  "look": "dither"
 }

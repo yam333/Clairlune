@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "chess",
-  "archetype": "islands",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "sweep",
+  "archetype": "night_market",
   "light_tod": "noon",
   "dark_tod": "dusk",
-  "platform": "sand_spit",
+  "platform": "stone_quay",
   "props": [
-    "chess_table"
+    "bucket"
   ],
-  "weather": "distant_storm",
+  "weather": "sky_lanterns",
   "composition": {
     "horizon_pm": 587,
     "focus_x_pm": 355,
@@ -29,6 +29,5 @@
   "palette": {
     "light": "sand_day",
     "dark": "ember_night"
-  },
-  "look": "dither"
+  }
 }

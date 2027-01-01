@@ -171,6 +171,7 @@ impl ApplicationHandler<AppEvent> for App {
             .flatten();
         if kind == ui::Kind::Settings {
             self.last_section = w.section();
+            self.last_open_groups = w.open_groups();
         }
         if let ui::Outcome::Close = outcome {
             if self.ui_test.is_none()

@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "9afa3e8355352d2f",
-  "activity": "stargaze",
-  "archetype": "pyramids",
-  "light_tod": null,
-  "dark_tod": "night",
-  "platform": "dune_crest",
+  "content_ctx_hash": "ad8fe258e4706549",
+  "activity": "chess",
+  "archetype": "lake",
+  "light_tod": "morning",
+  "dark_tod": "deep_dusk",
+  "platform": "grassy_bank",
   "props": [
-    "telescope"
+    "chess_table"
   ],
-  "weather": "none",
+  "weather": "clouds",
   "composition": {
     "horizon_pm": 622,
     "focus_x_pm": 654,
@@ -30,5 +30,5 @@
     "light": "sand_day",
     "dark": "slate_night"
   },
-  "moment": "saucer"
+  "look": "engraved"
 }

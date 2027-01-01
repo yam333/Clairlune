@@ -71,12 +71,13 @@ M.along = along
 --   lift     body raised n px (legs stretch)      crouch  body lowered n px (legs bend)
 --   lean     upper body shifted n px toward the facing direction
 --   sit      body rests on the ground line; legs become feet stubs
+--   raise    the whole of it n px off the ground (on a skateboard, in a jump)
 --   eyes     "open" | "closed" | "left" | "right" | "up" | "happy" | "focus"
 --   arm_l, arm_r   "rest" | "out" | "up" | { dx, dy } hand position from the shoulder
 --   reach, wiggle  extra length / 1 px raise for "out" and "up" arms
 --   hold     { item, angle, hand = "r" }  item: wand, racket, ski_pole, walking_stick, mug, chess_piece, rod, stone, broom, brush, snowball, apple, bubble_wand,
 --            watering_can, flute, camera, binoculars, spade, laptop, marshmallow, toasted_marshmallow,
---            roasting_stick, paper, paper_plane
+--            roasting_stick, paper, paper_plane, sparkler, axe, detector, coin
 --   costume  { "wizard_hat", "beanie", "goggles", "backpack", "scarf" }
 --   legs     "stand" | "walk_a" | "walk_b" | "ski"
 function M.pose(o)
@@ -87,6 +88,7 @@ function M.pose(o)
     crouch = o.crouch or 0,
     lean = o.lean or 0,
     sit = o.sit or false,
+    raise = o.raise or 0,
     eyes = o.eyes or "open",
     arm_l = o.arm_l or "rest",
     arm_r = o.arm_r or "rest",
@@ -316,6 +318,56 @@ function ITEMS.paper(c, x, y)
   c.px(x + 3, y - 2, FOLD)
   return { x + 1, y - 3 }
 end
+function ITEMS.sparkler(c, x, y, deg)
+  -- A wire with a burst of sparks on its end, never twice the same: the
+  -- rays turn with the angle it is held at.
+  local sx, sy = along(x, y, deg, 5)
+  line(c, x, y, sx, sy, P.metal_dark)
+  local tx, ty = along(x, y, deg, 7)
+  for a = 0, 315, 45 do
+    local far = (a // 45 + deg // 7) % 2 == 0
+    local px, py = along(tx, ty, a + deg, far and 3 or 2)
+    c.px(px, py, far and P.brass or P.spark)
+  end
+  c.rect(tx - 1, ty, 3, 1, P.spark)
+  c.rect(tx, ty - 1, 1, 3, P.spark)
+  c.px(tx, ty, P.white)
+  return { tx, ty }
+end
+function ITEMS.axe(c, x, y, deg)
+  -- A felling axe: a long handle, the head across its end with a bright
+  -- edge on the side it is swung toward.
+  local bx, by = along(x, y, deg + 180, 2)
+  local tx, ty = along(x, y, deg, 9)
+  line(c, bx, by, tx, ty, P.wood)
+  local r = math.rad(deg)
+  for d = -1, 4, 0.5 do
+    for i = -2, 1, 0.5 do
+      local ex, ey = along(tx + math.cos(r) * i, ty - math.sin(r) * i, deg - 90, d)
+      c.px(ex, ey, d >= 3 and P.white or P.red)
+    end
+  end
+  return { along(tx, ty, deg - 90, 4) }
+end
+function ITEMS.detector(c, x, y, deg)
+  -- A metal detector: a shaft down to a flat coil, a box with a light by
+  -- the hand. The coil is the tip.
+  local tx, ty = along(x, y, deg, 10)
+  line(c, x, y, tx, ty, FOLD)
+  c.rect(x - 1, y - 3, 3, 3, P.purple)
+  c.px(x + 1, y - 3, P.red)
+  c.rect(tx - 4, ty, 9, 1, P.purple)
+  c.rect(tx - 3, ty - 1, 7, 1, FOLD)
+  return { tx, ty }
+end
+function ITEMS.coin(c, x, y)
+  -- A gold coin held up, a glint on it.
+  c.rect(x - 1, y - 6, 4, 5, P.brass)
+  c.rect(x, y - 7, 2, 7, P.brass)
+  c.px(x, y - 5, P.spark); c.px(x, y - 4, P.spark)
+  c.px(x + 2, y - 3, P.wood)
+  return { x + 1, y - 7 }
+end
 function ITEMS.chess_piece(c, x, y)
   c.px(x, y - 3, P.ink)
   c.rect(x - 1, y - 2, 3, 1, P.ink)
@@ -509,7 +561,7 @@ end
 
 -- Draws a pose with the origin at (ox, oy) and returns its anchors.
 function M.draw(c, p, ox, oy)
-  local g = geometry(p, ox, oy)
+  local g = geometry(p, ox, oy - p.raise)
   if p.under then p.under(c, ox, oy) end
   if has(p.costume, "backpack") then COSTUME.backpack(c, p, g) end
   legs(c, p, g)

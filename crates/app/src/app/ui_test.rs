@@ -20,6 +20,8 @@ pub(crate) enum UiStep {
     OpenAsking(Theme),
     /// The tray icon hidden or shown again, as the setting does it.
     Tray(bool),
+    /// Every landscape group on Content open.
+    OpenGroups,
     /// Spread across on or off (the arrangement shows on Display).
     Span(bool),
     OpenLibrary,
@@ -124,7 +126,12 @@ impl UiTest {
         steps.push((ms(27600), UiStep::Page(None, false, false, 9000.0)));
         steps.push((ms(28300), UiStep::Screenshot("settings-dark-colours.png")));
         steps.push((ms(28800), UiStep::Close));
-        steps.push((ms(29100), UiStep::Exit));
+        // And its landscape groups, all open.
+        steps.push((ms(29100), UiStep::Open(Theme::Light, Section::Content)));
+        steps.push((ms(29300), UiStep::OpenGroups));
+        steps.push((ms(31500), UiStep::Screenshot("settings-light-groups.png")));
+        steps.push((ms(31800), UiStep::Close));
+        steps.push((ms(32100), UiStep::Exit));
         UiTest {
             out,
             steps,
@@ -165,6 +172,11 @@ impl App {
                         ps.report_open = report;
                         ps.remove_confirm = remove;
                         ps.scroll_to = Some(scroll);
+                    }
+                }
+                UiStep::OpenGroups => {
+                    if let Some(w) = &mut self.settings_window {
+                        w.page_state().open_groups = ui::view::OpenGroups([true; 8]);
                     }
                 }
                 UiStep::Span(on) => {

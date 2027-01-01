@@ -1,0 +1,43 @@
+# Waving a sparkler in the evening, and drawing rings of light with it.
+id = "sparklers"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore"]
+time_of_day = ["dusk", "deep_dusk", "night"]
+weather = ["none", "stars", "fireflies", "shooting_stars", "snow", "confetti"]
+
+[motion]
+type = "stationary"
+face = "open"
+
+[character]
+headroom = 8
+
+[animation]
+start = "wave"
+
+[animation.states.wave]
+loop = true
+dwell_s = [3, 6]
+next = { rings = 0.7, cheer = 0.3 }
+
+[animation.states.rings]
+loop = true
+dwell_s = [2.3, 4.6]
+next = { wave = 0.7, cheer = 0.3 }
+
+# One-shot.
+[animation.states.cheer]
+next = { wave = 1.0 }
+
+[[effects]]
+type = "particles"
+preset = "sparkles"
+at = "item_tip"
+
+[gif]
+loop_script = ["wave", "rings", "cheer"]
+
+[unattended]
+props = ["lantern"]

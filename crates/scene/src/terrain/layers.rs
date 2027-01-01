@@ -197,6 +197,7 @@ impl Strip<'_> {
                 };
             }
         }
+        ctx.strips.borrow_mut().push(cells.clone());
         if let Some(shade) = l.outline {
             let tops_rows: Vec<f64> = tops.iter().map(|&t| row_f(ctx, t)).collect();
             let mut grid = StripCells {
@@ -267,9 +268,12 @@ pub(crate) fn paint(ctx: &Ctx, cells: &mut [Cell], layers: &[Layer]) -> Vec<f64>
     let mut sky_limit = vec![f64::INFINITY; ctx.cols as usize];
     let jitter_seed = hash_label(ctx.terrain, "jitter");
     let rows_f = f64::from(ctx.rows);
+    let mut texture = ctx.texture.borrow_mut();
     for layer in layers {
         let fill_seed = hash_label(ctx.terrain, layer.label) ^ 0x5_DEEC_E66D;
         let tops = layer.top_rows(ctx);
+        let ridge = (0..ctx.cols).map(|c| layer.top(ctx, co.nx(c))).collect();
+        ctx.ridges.borrow_mut().push(ridge);
         for col in 0..ctx.cols {
             let nx = co.nx(col);
             let top = layer.top(ctx, nx);
@@ -332,6 +336,7 @@ pub(crate) fn paint(ctx: &Ctx, cells: &mut [Cell], layers: &[Layer]) -> Vec<f64>
                         shade: shade_u8(shade),
                     }
                 };
+                texture[idx] = cells[idx];
             }
         }
         if let Some(shade) = layer.outline {

@@ -15,6 +15,7 @@ pub mod anim;
 pub mod archetype;
 pub mod build;
 pub mod compose;
+pub(crate) mod flights;
 pub mod focal;
 pub mod glyphs;
 pub mod graph;

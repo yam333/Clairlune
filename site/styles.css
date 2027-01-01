@@ -994,6 +994,15 @@ pre,
   border-inline-start: 1px solid var(--hairline);
 }
 
+/* Beside a longer column, the short one stays in view. */
+@media (min-width: 1025px) {
+  #specimens .panel-pad:first-child {
+    position: sticky;
+    inset-block-start: 62px;
+    align-self: start;
+  }
+}
+
 .section-heading {
   font-family: var(--font-serif);
   font-weight: 400;
