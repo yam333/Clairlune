@@ -43,6 +43,9 @@ TIMEOUT = 60
 
 BIN = ""
 IDS = {}
+# Seeds whose scene has a dark version, for the commands that must work:
+# which ones do changes whenever there is more to compose from.
+SEEDS = []
 PROBLEMS = []
 RUNS = [0]
 LOCK = threading.Lock()
@@ -200,7 +203,8 @@ def picky(rng, home):
     me = "picky"
     flags = {"activity": IDS["activity"], "archetype": IDS["archetype"], "weather": IDS["weather"],
              "look": ["line", "dither"], "zoom": ["close", "wide", "vast"],
-             "contrast": ["soft", "normal", "high", "vary"], "palette": IDS["palette"], "letters": IDS["letters"]}
+             "contrast": ["soft", "normal", "high", "vary"], "palette": IDS["palette"], "letters": IDS["letters"],
+             "moment": IDS["moment"]}
     for i in range(6):
         habits = rng.sample(sorted(flags), rng.randint(1, len(flags)))
         want = {k: rng.choice(flags[k]) for k in habits}
@@ -217,7 +221,7 @@ def picky(rng, home):
             continue
         with open(rec, encoding="utf-8") as f:
             recipe = json.load(f)
-        for k in ("activity", "archetype", "weather", "look", "zoom", "palette", "letters"):
+        for k in ("activity", "archetype", "weather", "look", "zoom", "palette", "letters", "moment"):
             got = recipe.get(k, DEFAULTS.get(k))
             got = got["dark"].removesuffix("_night") if isinstance(got, dict) else got
             if k == "palette" and want.get(k) == "classic":
@@ -255,14 +259,14 @@ def plumber(rng, home):
     if LINUX:
         with open("/dev/full", "w") as full:
             run(me, base, stdout=full)
-        r = run(me, ["generate", "--seed", "1", "--size", "160x90", "--out", "/dev/full"])
+        r = run(me, ["generate", "--seed", SEEDS[0], "--size", "160x90", "--out", "/dev/full"])
         if r.code == 0:
             problem(me, "wrote to a full disk and called it done", ["--out", "/dev/full"], r.out)
-        r = run(me, ["gif", "--seed", "1", "--size", "160x90", "--out", "/dev/full"])
+        r = run(me, ["gif", "--seed", SEEDS[0], "--size", "160x90", "--out", "/dev/full"])
         if r.code == 0:
             problem(me, "wrote to a full disk and called it done", ["gif", "--out", "/dev/full"], r.out)
         run(me, ["contact-sheet", "--count", "1", "--tile", "160x90", "--out", "/dev/full"], ok_codes=(1,))
-        run(me, ["generate", "--seed", "1", "--size", "160x90", "--out", "/dev/null"])
+        run(me, ["generate", "--seed", SEEDS[0], "--size", "160x90", "--out", "/dev/null"])
     for env in ({}, {"HOME": ""}, {"LANG": "C", "LC_ALL": "C"}, {"CLAIRLUNE_LOG": "=,=!!"}, {"CLAIRLUNE_LOG": "trace"},
                 {"NO_COLOR": "1", "TERM": "dumb"}, {"RUST_BACKTRACE": "full"}):
         e = dict(env)
@@ -291,9 +295,9 @@ def archivist(rng, home):
     for name in rng.sample(names, 7):
         out = os.path.join(home, "in", name)
         arg = rng.choice([["--out", out], [f"--out={out}"]])
-        r = render(me, ["generate", "--seed", "3", "--size", "160x90", *arg], out, (160, 90))
+        r = render(me, ["generate", "--seed", SEEDS[1], "--size", "160x90", *arg], out, (160, 90))
         if r.code == 0 and name.startswith("-"):
-            render(me, ["generate", "--seed", "3", "--size", "160x90", f"--out={name}"], os.path.join(home, name), (160, 90), cwd=home)
+            render(me, ["generate", "--seed", SEEDS[1], "--size", "160x90", f"--out={name}"], os.path.join(home, name), (160, 90), cwd=home)
     # A folder where a file should be, a file where a folder should be.
     folder, file = os.path.join(home, "folder"), os.path.join(home, "file")
     os.makedirs(folder, exist_ok=True)
@@ -304,13 +308,13 @@ def archivist(rng, home):
             r = run(me, [cmd, *extra, "--out", bad])
             if r.code == 0:
                 problem(me, f"wrote to {bad!r}", [cmd, "--out", bad], r.out)
-    run(me, ["package", "--seed", "1", "--size", "160x90", "--out", file], ok_codes=(1, 2))
+    run(me, ["package", "--seed", SEEDS[0], "--size", "160x90", "--out", file], ok_codes=(1, 2))
     with open(file) as f:
         if f.read() != "mine":
             problem(me, "overwrote a file with a package", ["package", "--out", file], "")
     # Recipe next to a picture, in a folder that isn't there yet.
     out, rec = os.path.join(home, "a", "x.png"), os.path.join(home, "b", "c", "x.json")
-    r = render(me, ["generate", "--seed", "3", "--size", "160x90", "--out", out, "--recipe-out", rec], out)
+    r = render(me, ["generate", "--seed", SEEDS[1], "--size", "160x90", "--out", out, "--recipe-out", rec], out)
     if r.code != 0:
         problem(me, "makes a folder for --out but not for --recipe-out", ["--recipe-out", rec], r.err)
     # Read only.
@@ -318,7 +322,7 @@ def archivist(rng, home):
         ro = os.path.join(home, "ro")
         os.makedirs(ro, exist_ok=True)
         os.chmod(ro, stat.S_IRUSR | stat.S_IXUSR)
-        r = run(me, ["generate", "--seed", "1", "--size", "160x90", "--out", os.path.join(ro, "x.png")])
+        r = run(me, ["generate", "--seed", SEEDS[0], "--size", "160x90", "--out", os.path.join(ro, "x.png")])
         if r.code == 0:
             problem(me, "wrote into a read-only folder", ["--out", ro], r.out)
         os.chmod(ro, stat.S_IRWXU)
@@ -481,8 +485,8 @@ def contradictor(rng, home):
     """Gives options that don't go together, or that do nothing."""
     me = "contradictor"
     pkg, out, rec = os.path.join(home, "pkg"), os.path.join(home, "c.png"), os.path.join(home, "c.json")
-    run(me, ["package", "--seed", "5", "--size", "160x90", "--out", pkg], ok_codes=(0,))
-    run(me, ["generate", "--seed", "5", "--size", "160x90", "--out", out, "--recipe-out", rec], ok_codes=(0,))
+    run(me, ["package", "--seed", SEEDS[3], "--size", "160x90", "--out", pkg], ok_codes=(0,))
+    run(me, ["generate", "--seed", SEEDS[3], "--size", "160x90", "--out", out, "--recipe-out", rec], ok_codes=(0,))
     choices = {"--weather": "rain", "--zoom": "vast", "--palette": "nord", "--letters": "kana", "--look": "dither",
                "--contrast": "high", "--activity": "stroll", "--archetype": "shore", "--seed": "9", "--size": "320x180"}
     flag = rng.choice(sorted(choices))
@@ -512,7 +516,7 @@ def impatient(rng, home):
     """Presses Ctrl+C, and runs everything at once."""
     me = "impatient"
     out = os.path.join(home, "same.png")
-    cmd = [BIN, "generate", "--seed", "11", "--size", "320x180", "--out", out]
+    cmd = [BIN, "generate", "--seed", SEEDS[4], "--size", "320x180", "--out", out]
     many = [subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for _ in range(4)]
     for p in many:
         _, err = p.communicate(timeout=TIMEOUT)
@@ -525,7 +529,7 @@ def impatient(rng, home):
             problem(me, f"four at once on one file: it's damaged ({e})", cmd[1:], "")
     if not WINDOWS:
         g = os.path.join(home, "stop.gif")
-        p = subprocess.Popen([BIN, "gif", "--seed", "4", "--size", "640x360", "--out", g], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        p = subprocess.Popen([BIN, "gif", "--seed", SEEDS[2], "--size", "640x360", "--out", g], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         time.sleep(rng.uniform(0.02, 0.4))
         p.send_signal(rng.choice([signal.SIGINT, signal.SIGTERM]))
         p.communicate(timeout=TIMEOUT)
@@ -549,6 +553,19 @@ def ids_from(flag):
     """What the CLI says it knows, from its own error message."""
     p = subprocess.run([BIN, "generate", "--out", os.devnull, f"--{flag}", "?"], capture_output=True, text=True, timeout=TIMEOUT)
     return [i.strip() for i in p.stderr.strip().rsplit(": ", 1)[1].split(",")]
+
+
+def seeds_that_work(count):
+    """The first seeds the CLI draws without more being said."""
+    found = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for seed in map(str, range(1, 200)):
+            cmd = [BIN, "generate", "--seed", seed, "--size", "160x90", "--out", os.path.join(tmp, "x.png")]
+            if subprocess.run(cmd, capture_output=True, timeout=TIMEOUT).returncode == 0:
+                found.append(seed)
+                if len(found) == count:
+                    return found
+    sys.exit(f"only {len(found)} of the first 200 seeds draw")
 
 
 def sit_down(person, seed):
@@ -576,8 +593,9 @@ def main():
     KEPT = a.keep
     if KEPT:
         os.makedirs(KEPT, exist_ok=True)
-    for f in ("activity", "archetype", "weather", "palette", "letters"):
+    for f in ("activity", "archetype", "weather", "palette", "letters", "moment"):
         IDS[f] = ids_from(f)
+    SEEDS.extend(seeds_that_work(5))
     people = [p for p in PEOPLE if not a.only or p.__name__ == a.only]
     end, n = time.monotonic() + a.seconds, 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:

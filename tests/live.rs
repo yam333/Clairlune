@@ -9,6 +9,9 @@ use clairlune_render::{
     GlyphAtlas, IncrementalFrame, IndexedImage, IndexedPalette, PixelRect, ScenePackage,
     bake_static, render_frame_with_art,
 };
+use clairlune_scene::activity::builtin_catalog;
+use clairlune_scene::archetype::WEATHERS;
+use clairlune_scene::moments::MOMENTS;
 use clairlune_scene::{Aspect, BuildOptions, ContentContext, SceneRecipe, Theme, build, compose};
 use clairlune_tests::{available_theme, golden_cases};
 
@@ -81,6 +84,76 @@ fn a_package_played_incrementally_matches_full_frames() {
         }
     }
     assert!(frames > 1000, "only {frames} frames checked");
+}
+
+/// A scene with every weather, every activity that throws or gives off
+/// something, and every rare moment, each in a scene that has it.
+fn all_that_moves() -> Vec<(String, SceneRecipe)> {
+    let aspect = Aspect::from_size(W, H);
+    let first = |what: &str, ctx: &ContentContext, fits: &dyn Fn(&SceneRecipe) -> bool| {
+        (0..400)
+            .map(|seed| compose(seed, aspect, ctx))
+            .find(fits)
+            .unwrap_or_else(|| panic!("no scene with {what}"))
+    };
+    let mut out = Vec::new();
+    for a in &builtin_catalog().activities {
+        if !a.effects.is_empty() {
+            let ctx = ContentContext {
+                enabled_activities: vec![a.id.clone()],
+                ..ContentContext::default()
+            };
+            let had = |r: &SceneRecipe| r.activity.as_ref() == Some(&a.id);
+            out.push((a.id.clone(), first(&a.id, &ctx, &had)));
+        }
+    }
+    for w in WEATHERS {
+        let ctx = ContentContext {
+            enabled_weather: vec![w.to_string()],
+            ..ContentContext::default()
+        };
+        out.push((w.to_string(), first(w, &ctx, &|r| r.weather == w)));
+    }
+    for m in &MOMENTS {
+        let ctx = ContentContext::default();
+        let fits = |r: &SceneRecipe| {
+            let times = [r.light_tod, r.dark_tod];
+            times.into_iter().flatten().all(|t| m.suits(r, t))
+        };
+        let mut r = first(m.id, &ctx, &fits);
+        r.moment = m.id.to_string();
+        out.push((m.id.to_string(), r));
+    }
+    out
+}
+
+/// Half a minute of each, long enough for a throw and its flight: nothing
+/// that flies, falls or drifts by leaves a trace behind it.
+#[test]
+fn nothing_that_moves_leaves_a_trace() {
+    let all = all_that_moves();
+    let play = |(what, r): &(String, SceneRecipe)| {
+        let pkg = ScenePackage::capture(r, W, H).unwrap();
+        for theme in pkg.themes() {
+            let mut live = pkg.incremental(theme).unwrap();
+            let mut last = live.image().clone();
+            for t in (0..30_000).step_by(190) {
+                let rects = pkg
+                    .advance(&mut live, theme, true, t, Clock::Smooth)
+                    .unwrap();
+                let (full, _) = pkg.frame(theme, true, t, Clock::Smooth).unwrap();
+                assert!(*live.image() == full, "{what} {theme:?} t {t}");
+                covered(&last, &full, &rects)
+                    .unwrap_or_else(|e| panic!("{what} {theme:?} t {t}: {e}"));
+                last = full;
+            }
+        }
+    };
+    std::thread::scope(|s| {
+        for part in all.chunks(all.len().div_ceil(8)) {
+            s.spawn(move || part.iter().for_each(play));
+        }
+    });
 }
 
 #[test]
