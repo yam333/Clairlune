@@ -241,7 +241,7 @@ pub fn compose_with(
         _ => *Rng::stream(seed, "letters").choose(&sets),
     };
 
-    let recipe = SceneRecipe {
+    let mut recipe = SceneRecipe {
         generator_version: GENERATOR_VERSION,
         seed,
         aspect,
@@ -278,7 +278,17 @@ pub fn compose_with(
         contrast: contrast.to_string(),
         zoom: zoom.to_string(),
         letters: letters.to_string(),
+        moment: String::new(),
     };
+    // Once in a long while, something rare (its own stream, drawn last:
+    // nothing else about the scene changes with it).
+    let times: Vec<TimeOfDay> = match ctx.theme {
+        Some(theme) => recipe.tod_for(theme).into_iter().collect(),
+        None => light_tod.into_iter().chain(dark_tod).collect(),
+    };
+    if let Some(m) = crate::moments::pick(&recipe, &times) {
+        recipe.moment = m.id.to_string();
+    }
     log_composed(&recipe, eligible.len());
     recipe
 }
@@ -295,6 +305,7 @@ fn log_composed(r: &SceneRecipe, eligible: usize) {
             archetype = %r.archetype,
             light_tod = ?r.light_tod,
             dark_tod = ?r.dark_tod,
+            moment = %r.moment,
             eligible,
             "scene composed"
         );

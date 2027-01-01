@@ -57,6 +57,9 @@ pub enum EmitterKind {
     Embers,
     /// Screen-wide weather particles.
     Weather(WeatherKind),
+    /// A rare moment (`crate::moments`): its drops are in cells from the
+    /// origin, and `size` is a cell.
+    Moment(crate::moments::MomentKind),
 }
 
 /// A particle emitter placed in the image.
@@ -180,6 +183,20 @@ impl Emitter {
                     })
                 })
                 .collect(),
+            EmitterKind::Moment(kind) => self
+                .drops
+                .iter()
+                .filter_map(|d| {
+                    let (x, y, glyph, level, ink) = crate::moments::state(kind, d, t_ms)?;
+                    Some(Particle {
+                        x: self.origin_x + x * self.size.0,
+                        y: self.origin_y + y * self.size.1,
+                        glyph,
+                        level,
+                        ink,
+                    })
+                })
+                .collect(),
             EmitterKind::Weather(kind) => self
                 .drops
                 .iter()
@@ -194,7 +211,7 @@ impl Emitter {
                         y: y * self.size.1,
                         glyph,
                         level,
-                        ink: kind.ink(),
+                        ink: crate::sky_weather::ink(kind, d).unwrap_or_else(|| kind.ink()),
                     })
                 })
                 .collect(),
@@ -290,6 +307,17 @@ pub enum WeatherKind {
     Spindrift,
     /// Dragonflies darting and hovering, by day.
     Dragonflies,
+    // With a shape of their own (crate::sky_weather):
+    /// Banks of cloud drifting over.
+    Clouds,
+    /// A storm far off: cloud, rain and lightning low in the sky.
+    DistantStorm,
+    /// A rainbow (by day).
+    Rainbow,
+    /// Curtains of northern lights (after dark).
+    Aurora,
+    /// Dust devils turning over dry ground.
+    DustDevil,
 }
 
 impl WeatherKind {
@@ -322,6 +350,11 @@ impl WeatherKind {
             "bats" => Some(WeatherKind::Bats),
             "spindrift" => Some(WeatherKind::Spindrift),
             "dragonflies" => Some(WeatherKind::Dragonflies),
+            "clouds" => Some(WeatherKind::Clouds),
+            "distant_storm" => Some(WeatherKind::DistantStorm),
+            "rainbow" => Some(WeatherKind::Rainbow),
+            "aurora" => Some(WeatherKind::Aurora),
+            "dust_devil" => Some(WeatherKind::DustDevil),
             _ => None,
         }
     }
@@ -345,6 +378,10 @@ impl WeatherKind {
                 | WeatherKind::Tumbleweed
                 | WeatherKind::Bats
                 | WeatherKind::Spindrift
+                | WeatherKind::Clouds
+                | WeatherKind::DistantStorm
+                | WeatherKind::Aurora
+                | WeatherKind::DustDevil
         )
     }
 
@@ -359,8 +396,12 @@ impl WeatherKind {
             | WeatherKind::SkyLanterns
             | WeatherKind::Fireworks
             | WeatherKind::Wisps
-            | WeatherKind::Bats => dark,
-            WeatherKind::Birds | WeatherKind::Butterflies | WeatherKind::Dragonflies => !dark,
+            | WeatherKind::Bats
+            | WeatherKind::Aurora => dark,
+            WeatherKind::Birds
+            | WeatherKind::Butterflies
+            | WeatherKind::Dragonflies
+            | WeatherKind::Rainbow => !dark,
             _ => true,
         }
     }
@@ -429,7 +470,12 @@ pub fn weather_set(kind: WeatherKind, seed: u64, aspect: f64, pace: u8) -> Vec<D
                 | WeatherKind::Wisps
                 | WeatherKind::Bats
                 | WeatherKind::Spindrift
-                | WeatherKind::Dragonflies => d.fall,
+                | WeatherKind::Dragonflies
+                | WeatherKind::Clouds
+                | WeatherKind::DistantStorm
+                | WeatherKind::Rainbow
+                | WeatherKind::Aurora
+                | WeatherKind::DustDevil => d.fall,
             };
         }
     }
@@ -494,7 +540,12 @@ fn old_weather_set(kind: WeatherKind, seed: u64, aspect: f64) -> Vec<Drop> {
         | WeatherKind::Wisps
         | WeatherKind::Bats
         | WeatherKind::Spindrift
-        | WeatherKind::Dragonflies => {
+        | WeatherKind::Dragonflies
+        | WeatherKind::Clouds
+        | WeatherKind::DistantStorm
+        | WeatherKind::Rainbow
+        | WeatherKind::Aurora
+        | WeatherKind::DustDevil => {
             unreachable!("made by local_weather")
         }
     };
@@ -684,7 +735,12 @@ fn old_weather_set(kind: WeatherKind, seed: u64, aspect: f64) -> Vec<Drop> {
                 | WeatherKind::Wisps
                 | WeatherKind::Bats
                 | WeatherKind::Spindrift
-                | WeatherKind::Dragonflies => {
+                | WeatherKind::Dragonflies
+                | WeatherKind::Clouds
+                | WeatherKind::DistantStorm
+                | WeatherKind::Rainbow
+                | WeatherKind::Aurora
+                | WeatherKind::DustDevil => {
                     unreachable!("made by local_weather")
                 }
             }
@@ -833,7 +889,12 @@ fn drop_state(kind: WeatherKind, d: &Drop, t_ms: u64) -> (f64, f64, u8, u8) {
         | WeatherKind::Wisps
         | WeatherKind::Bats
         | WeatherKind::Spindrift
-        | WeatherKind::Dragonflies => crate::local_weather::state(kind, d, t_ms)
+        | WeatherKind::Dragonflies
+        | WeatherKind::Clouds
+        | WeatherKind::DistantStorm
+        | WeatherKind::Rainbow
+        | WeatherKind::Aurora
+        | WeatherKind::DustDevil => crate::local_weather::state(kind, d, t_ms)
             .flatten()
             .unwrap_or((d.x0, d.y0, d.glyph, 0)),
         WeatherKind::Sparkle => {
@@ -950,6 +1011,8 @@ pub enum Preset {
     Bubbles,
     /// Water from a watering can's rose: falling in short arcs.
     Drops,
+    /// Bits of code rising off a laptop, fading as they go.
+    Code,
 }
 
 impl Preset {
@@ -961,6 +1024,7 @@ impl Preset {
             "snow_spray" => Some(Preset::SnowSpray),
             "bubbles" => Some(Preset::Bubbles),
             "drops" => Some(Preset::Drops),
+            "code" => Some(Preset::Code),
             _ => None,
         }
     }
@@ -996,6 +1060,8 @@ pub fn preset_particles(preset: Preset, seed: u64, t_ms: u64, pace: u8) -> Vec<P
         // Water falls: quick at any pace.
         (Preset::Drops, false) => ("fx_drops", 8, &[600, 1000]),
         (Preset::Drops, true) => ("fx_drops", 8, &[1000, 1500]),
+        (Preset::Code, false) => ("fx_code", 7, &[1500, 2000, 3000]),
+        (Preset::Code, true) => ("fx_code", 7, &[3000, 6000]),
     };
     let mut rng = Rng::stream(seed, label);
     let mut out = Vec::new();
@@ -1088,6 +1154,22 @@ pub fn preset_particles(preset: Preset, seed: u64, t_ms: u64, pace: u8) -> Vec<P
                     dx: ahead + 0.6 * (c - 0.5),
                     dy: down,
                     glyph,
+                    level,
+                });
+            }
+            Preset::Code => {
+                // Straight up from both sides of the screen and over the
+                // head, each its own sign, fading.
+                let side = if a < 0.5 { -1.0 } else { 1.0 };
+                let level = (6.0 * (1.0 - p * p) + 0.5).round().min(6.0) as u8;
+                if level == 0 {
+                    continue;
+                }
+                let signs = [id('<'), id('/'), id('>'), id('='), id('#'), id(':')];
+                out.push(PresetParticle {
+                    dx: side * (6.0 + 5.0 * c + 1.5 * p),
+                    dy: -(4.0 + 10.0 * p) - 2.0 * b,
+                    glyph: signs[(b * 6.0) as usize % 6],
                     level,
                 });
             }

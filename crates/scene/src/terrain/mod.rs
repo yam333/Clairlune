@@ -8,6 +8,7 @@
 
 pub(crate) mod bamboo;
 pub(crate) mod canyon;
+pub(crate) mod castle;
 pub(crate) mod cave;
 pub(crate) mod city;
 pub(crate) mod countryside;
@@ -16,9 +17,12 @@ pub(crate) mod desert;
 pub(crate) mod details;
 pub(crate) mod fjord;
 pub(crate) mod forest;
+pub(crate) mod funfair;
 pub(crate) mod great_tree;
 pub(crate) mod greenhouse;
 pub(crate) mod harbour;
+pub(crate) mod hot_springs;
+pub(crate) mod icebergs;
 pub(crate) mod interior;
 pub(crate) mod islands;
 pub(crate) mod lake;
@@ -34,13 +38,20 @@ pub(crate) mod mushrooms;
 pub(crate) mod night_sky;
 pub(crate) mod oasis;
 pub(crate) mod observatory;
+pub(crate) mod pyramids;
+pub(crate) mod rice_terraces;
 pub(crate) mod ruins;
+pub(crate) mod salt_flats;
 pub(crate) mod savanna;
 pub(crate) mod shore;
 pub(crate) mod shrine;
+pub(crate) mod sky_islands;
 pub(crate) mod snowfield;
 pub(crate) mod standing_stones;
+pub(crate) mod strokes;
+pub(crate) mod sunflowers;
 pub(crate) mod swamp;
+pub(crate) mod treehouses;
 pub(crate) mod viaduct;
 pub(crate) mod volcano;
 pub(crate) mod waterfall;
@@ -55,7 +66,7 @@ use crate::recipe::{SceneRecipe, TimeOfDay};
 
 /// Archetypes this generator version can paint. Must match the `implemented`
 /// flags in `archetype::ARCHETYPE_INFO` (checked by a test).
-pub const PAINTED: [&str; 37] = [
+pub const PAINTED: [&str; 47] = [
     "canyon",
     "mountains",
     "desert",
@@ -93,6 +104,16 @@ pub const PAINTED: [&str; 37] = [
     "viaduct",
     "shrine",
     "greenhouse",
+    "salt_flats",
+    "pyramids",
+    "sunflowers",
+    "icebergs",
+    "hot_springs",
+    "rice_terraces",
+    "castle",
+    "sky_islands",
+    "treehouses",
+    "funfair",
 ];
 
 /// What an archetype paints for a journey: the still background's sky limit
@@ -185,6 +206,14 @@ impl Ctx<'_> {
         (rows * self.row_scale()).round() as i64
     }
 
+    /// A size given in rows of the usual landscape grid, in rows of this
+    /// one, following the screen's short side: a tall screen has as many
+    /// rows, but what stands on it has to fit its width.
+    pub fn sized(&self, rows: f64) -> i64 {
+        let usual = self.unit / f64::from(crate::graph::TARGET_ROWS);
+        (rows * usual / f64::from(self.co.g.cell_h)).round() as i64
+    }
+
     /// Where the land starts in each column: the sky limit, without the
     /// shelter given to things standing in the sky.
     pub fn land_line(&self, sky_limit: &[f64]) -> Vec<f64> {
@@ -205,8 +234,24 @@ pub(crate) fn sea_line(archetype: &str, ctx: &Ctx) -> Option<f64> {
         "lighthouse" => Some(lighthouse::sea_top(ctx)),
         "harbour" => Some(harbour::water_top(ctx)),
         "fjord" => Some(fjord::sea_top(ctx)),
+        "icebergs" => Some(icebergs::sea_top(ctx)),
         _ => None,
     }
+}
+
+/// Landscapes whose subject is drawn on the land rather than against the
+/// sky: the dithered look keeps its marks strong.
+pub(crate) fn drawn_land(archetype: &str) -> bool {
+    matches!(
+        archetype,
+        "salt_flats"
+            | "sunflowers"
+            | "hot_springs"
+            | "rice_terraces"
+            | "castle"
+            | "treehouses"
+            | "funfair"
+    )
 }
 
 /// Keeps the stars off something standing in the sky in this column (a
@@ -221,6 +266,14 @@ pub(crate) fn shelter(ctx: &Ctx, sky: &mut [f64], col: i64, top: f64) {
         ctx.unsheltered.borrow_mut()[col as usize].get_or_insert(*s);
         *s = top;
     }
+}
+
+/// Whether the lamps and windows of a landscape are lit: from golden hour on.
+pub(crate) fn lamps_lit(tod: TimeOfDay) -> bool {
+    matches!(
+        tod,
+        TimeOfDay::GoldenHour | TimeOfDay::Dusk | TimeOfDay::DeepDusk | TimeOfDay::Night
+    )
 }
 
 pub(crate) fn shade_u8(s: f64) -> u8 {
@@ -284,6 +337,16 @@ pub(crate) fn background(archetype: &str, ctx: &Ctx, cells: &mut [Cell]) -> Vec<
         "viaduct" => viaduct::background(ctx, cells),
         "shrine" => shrine::background(ctx, cells),
         "greenhouse" => greenhouse::background(ctx, cells),
+        "salt_flats" => salt_flats::background(ctx, cells),
+        "pyramids" => pyramids::background(ctx, cells),
+        "sunflowers" => sunflowers::background(ctx, cells),
+        "icebergs" => icebergs::background(ctx, cells),
+        "hot_springs" => hot_springs::background(ctx, cells),
+        "rice_terraces" => rice_terraces::background(ctx, cells),
+        "castle" => castle::background(ctx, cells),
+        "sky_islands" => sky_islands::background(ctx, cells),
+        "treehouses" => treehouses::background(ctx, cells),
+        "funfair" => funfair::background(ctx, cells),
         other => unreachable!("archetype `{other}` is not painted"),
     }
 }
@@ -293,12 +356,13 @@ fn ledge_style(archetype: &str) -> &'static ledge::LedgeStyle {
     match archetype {
         "canyon" | "mountains" | "cave" | "volcano" | "lunar" | "waterfall" | "ruins"
         | "crystals" | "wizard_tower" | "observatory" | "harbour" | "lighthouse" | "fjord"
-        | "shrine" => &ledge::ROCK,
-        "desert" | "islands" | "savanna" | "oasis" => &ledge::DUNE,
-        "snowfield" => &ledge::ICE,
+        | "shrine" | "hot_springs" => &ledge::ROCK,
+        "desert" | "islands" | "savanna" | "oasis" | "pyramids" => &ledge::DUNE,
+        "snowfield" | "icebergs" | "salt_flats" => &ledge::ICE,
         "forest" | "meadow" | "lake" | "bamboo" | "countryside" | "swamp" | "mushrooms"
         | "great_tree" | "standing_stones" | "lantern_lake" | "windmills" | "zen_garden"
-        | "viaduct" | "greenhouse" => &ledge::GRASS,
+        | "viaduct" | "greenhouse" | "sunflowers" | "rice_terraces" | "castle" | "treehouses"
+        | "funfair" => &ledge::GRASS,
         other => unreachable!("archetype `{other}` is not painted"),
     }
 }
@@ -308,7 +372,7 @@ pub(crate) fn platform(archetype: &str, ctx: &Ctx, cells: &mut [Cell]) {
     match archetype {
         "shore" => shore::pier(ctx, cells),
         "city_rooftops" => city::rooftop(ctx, cells),
-        "night_sky" => night_sky::island(ctx, cells),
+        "night_sky" | "sky_islands" => night_sky::island(ctx, cells),
         "interior" => interior::floor(ctx, cells),
         other => ledge::paint(ctx, cells, ledge_style(other)),
     }
@@ -319,7 +383,7 @@ pub(crate) fn platform(archetype: &str, ctx: &Ctx, cells: &mut [Cell]) {
 pub(crate) fn platform_top(archetype: &str) -> u8 {
     match archetype {
         "shore" | "city_rooftops" | "interior" => crate::glyphs::id('='),
-        "night_sky" => crate::glyphs::id('"'),
+        "night_sky" | "sky_islands" => crate::glyphs::id('"'),
         other => ledge_style(other).top,
     }
 }

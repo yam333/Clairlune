@@ -185,6 +185,10 @@ struct GenerateArgs {
     /// `lines`, `kana`, `shapes` or `hex`.
     #[arg(long, conflicts_with = "recipe")]
     letters: Option<String>,
+    /// Put a rare moment in the scene: `comet`, `whale`, `dragon`, `saucer`,
+    /// `eclipse` (by day) or `fox`. Without `--seed`, one that suits it is found.
+    #[arg(long, conflicts_with = "recipe")]
+    moment: Option<String>,
     /// Render without the character (the unattended variant).
     #[arg(long)]
     no_buddy: bool,
@@ -197,7 +201,7 @@ struct GenerateArgs {
     /// Play a saved scene package instead (see `package`); no generator involved.
     #[arg(long, conflicts_with_all = [
         "seed", "recipe", "size", "activity", "archetype", "weather", "look", "zoom",
-        "contrast", "palette", "letters", "recipe_out",
+        "contrast", "palette", "letters", "moment", "recipe_out",
     ])]
     package: Option<PathBuf>,
 }
@@ -277,6 +281,48 @@ pub(crate) fn restrict_weather(ctx: &mut ContentContext, id: &str) -> Result<(),
     }
     ctx.enabled_weather = vec![id.to_string()];
     Ok(())
+}
+
+/// Limits composition to scenes a rare moment can happen in; errors list the
+/// moments that exist, or the landscapes this one happens in.
+fn restrict_moment(
+    ctx: &mut ContentContext,
+    id: &str,
+    theme: Theme,
+) -> Result<&'static clairlune_scene::moments::Moment, String> {
+    use clairlune_scene::moments::{MOMENTS, moment};
+    let m = moment(id).ok_or_else(|| {
+        let ids: Vec<&str> = MOMENTS.iter().map(|m| m.id).collect();
+        format!("unknown moment `{id}`; available: {}", ids.join(", "))
+    })?;
+    ctx.enabled_archetypes.retain(|a| m.in_landscape(a));
+    if ctx.enabled_archetypes.is_empty() {
+        let lands: Vec<&str> = clairlune_scene::archetype::ARCHETYPE_INFO
+            .iter()
+            .map(|a| a.id)
+            .filter(|a| m.in_landscape(a))
+            .collect();
+        return Err(format!(
+            "no {id} in that landscape; it can be seen in: {}",
+            lands.join(", ")
+        ));
+    }
+    ctx.enabled_weather.retain(|w| m.in_weather(w));
+    if ctx.enabled_weather.is_empty() {
+        return Err(format!("no {id} in that weather"));
+    }
+    ctx.theme = Some(theme);
+    Ok(m)
+}
+
+fn no_moment(recipe: &SceneRecipe, id: &str, theme: Theme) -> String {
+    format!(
+        "seed {} ({} in {}) has no {id} in the {} theme. Use the other theme or another seed.",
+        recipe.seed,
+        recipe.activity.as_deref().unwrap_or("no activity"),
+        recipe.archetype,
+        theme.as_str(),
+    )
 }
 
 /// Limits composition to one activity; errors list the ones that exist.
@@ -445,7 +491,7 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
             SceneRecipe::from_json(&text).map_err(|e| format!("parsing {}: {e}", path.display()))?
         }
         None => {
-            let seed = args.seed.unwrap_or_else(random_seed);
+            let mut seed = args.seed.unwrap_or_else(random_seed);
             let mut ctx = ContentContext::default();
             if let Some(id) = &args.archetype {
                 restrict_archetype(&mut ctx, id)?;
@@ -460,7 +506,27 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
             restrict_zoom(&mut ctx, args.zoom.as_deref())?;
             restrict_palette(&mut ctx, args.palette.as_deref())?;
             restrict_letters(&mut ctx, args.letters.as_deref())?;
-            let recipe = compose(seed, Aspect::from_size(width, height), &ctx);
+            let aspect = Aspect::from_size(width, height);
+            let recipe = match &args.moment {
+                None => compose(seed, aspect, &ctx),
+                Some(id) => {
+                    let m = restrict_moment(&mut ctx, id, args.theme.into())?;
+                    let mut tries = if args.seed.is_some() { 1 } else { 200 };
+                    loop {
+                        let mut recipe = compose(seed, aspect, &ctx);
+                        recipe.moment = m.id.to_string();
+                        let tod = recipe.tod_for(args.theme.into());
+                        if tod.is_some_and(|t| m.suits(&recipe, t)) {
+                            break recipe;
+                        }
+                        tries -= 1;
+                        if tries == 0 {
+                            return Err(no_moment(&recipe, m.id, args.theme.into()));
+                        }
+                        seed = random_seed();
+                    }
+                }
+            };
             left_out.check(&ctx, &recipe);
             recipe
         }
@@ -514,6 +580,9 @@ fn generate(args: GenerateArgs) -> Result<(), String> {
         opts.theme.as_str(),
         still.graph.tod
     );
+    if !recipe.moment.is_empty() {
+        say!("  moment    {}", recipe.moment);
+    }
     say!(
         "  size      {width}x{height}  grid {}x{} cells of {}x{} px",
         still.graph.grid.cols,

@@ -40,6 +40,9 @@ pub struct Entry {
     /// The primary monitor's landscape and activity, for listings.
     pub archetype: String,
     pub activity: Option<String>,
+    /// The rare moment it caught (a comet, a whale), if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moment: Option<String>,
     /// Human-readable title for custom image-to-ASCII entries (`None` for procedural scenes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -63,6 +66,10 @@ pub struct EntryRecipes {
     pub base_seed: u64,
     pub theme: String,
     pub monitors: Vec<MonitorScene>,
+}
+
+fn moment_of(m: &MonitorScene) -> Option<String> {
+    Some(m.recipe.moment.clone()).filter(|s| !s.is_empty())
 }
 
 /// What to archive: the recipes plus the rendered images.
@@ -155,6 +162,7 @@ impl Archive {
                         .map(|m| m.recipe.archetype.clone())
                         .unwrap_or_default(),
                     activity: primary.and_then(|m| m.recipe.activity.clone()),
+                    moment: primary.and_then(moment_of),
                     label,
                     pinned: true,
                     bytes: dir_size(&dir),
@@ -261,6 +269,7 @@ impl Archive {
                 .map(|m| m.recipe.archetype.clone())
                 .unwrap_or_default(),
             activity: primary.and_then(|m| m.recipe.activity.clone()),
+            moment: primary.and_then(moment_of),
             label: label.filter(|s| !s.trim().is_empty()),
             pinned: false,
             bytes: dir_size(&dir),

@@ -5,16 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "chess",
-  "archetype": "countryside",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "fly_kite",
+  "archetype": "savanna",
   "light_tod": "golden_hour",
-  "dark_tod": "dusk",
-  "platform": "grassy_bank",
-  "props": [
-    "chess_table"
-  ],
-  "weather": "shooting_stars",
+  "dark_tod": null,
+  "platform": "earth_bank",
+  "props": [],
+  "weather": "dust",
   "composition": {
     "horizon_pm": 571,
     "focus_x_pm": 692,

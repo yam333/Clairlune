@@ -170,7 +170,8 @@ window.
 - **Content:** which landscapes (each tile shows that landscape), activities
   and weather to pick from (some weather only comes with the landscapes it
   belongs to: sea spray, sandstorms, tumbleweed, cinders, sky lanterns,
-  fireworks, glowing spores, wisps, bats, spindrift, dragonflies), the look
+  fireworks, glowing spores, wisps, bats, spindrift, dragonflies, clouds,
+  distant storms, rainbows, auroras, dust devils), the look
   (line art or dithered), contrast, the colours (Clairlune's own, or one or
   more palettes such as Nord, Gruvbox, Everforest, Kanagawa, Dracula or green
   phosphor, each with a light and a dark version), the letters the scenes are

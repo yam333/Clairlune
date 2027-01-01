@@ -1,0 +1,44 @@
+# Coding on a laptop: quick typing with bits of code floating up, a pause to
+# think, and a small cheer when it works.
+id = "code_laptop"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "indoor"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk", "night"]
+weather = ["none", "stars", "fireflies", "birds", "leaves", "petals", "fog", "shooting_stars"]
+
+[motion]
+type = "stationary"
+
+[props.book_closed]
+attach = "either_side"
+
+[animation]
+start = "type"
+
+[animation.states.type]
+loop = true
+dwell_s = [4, 8]
+next = { think = 0.65, works = 0.35 }
+
+[animation.states.think]
+loop = true
+dwell_s = [1.8, 3.6]
+next = { type = 1.0 }
+
+# One-shot.
+[animation.states.works]
+next = { type = 1.0 }
+
+[[effects]]
+type = "particles"
+preset = "code"
+at = "item_tip"
+states = ["type"]
+
+[gif]
+loop_script = ["type", "works"]
+
+[unattended]
+props = ["laptop"]

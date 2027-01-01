@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 /// Prop ids the engine can draw.
-pub const PROPS: [&str; 25] = [
+pub const PROPS: [&str; 27] = [
     "campfire",
     "log_seat",
     "telescope",
@@ -39,24 +39,28 @@ pub const PROPS: [&str; 25] = [
     "camera_tripod",
     "sandcastle",
     "yoga_mat",
+    "laptop",
+    "yarn_basket",
 ];
 /// Effect ids the engine can draw.
 pub const EFFECTS: [&str; 1] = ["embers"];
 /// Particle presets an `[[effects]]` entry can attach to an anchor.
-pub const PARTICLE_PRESETS: [&str; 6] = [
+pub const PARTICLE_PRESETS: [&str; 7] = [
     "sparkles",
     "steam",
     "notes",
     "snow_spray",
     "bubbles",
     "drops",
+    "code",
 ];
 /// Tether presets: a line from an anchor to a moving end (a float on the
 /// water, a kite in the sky).
 pub const TETHER_PRESETS: [&str; 2] = ["fishing_line", "kite_string"];
 /// Projectile presets: something thrown on its own arc, timed from the start
 /// of the effect's state.
-pub const PROJECTILE_PRESETS: [&str; 3] = ["skipping_stone", "snowball", "tennis_ball"];
+pub const PROJECTILE_PRESETS: [&str; 4] =
+    ["skipping_stone", "snowball", "tennis_ball", "paper_plane"];
 /// Which way the character faces, when it matters: `water` (the open water,
 /// on the shore) or `open` (the middle of the screen, where the sky is
 /// widest).
@@ -67,7 +71,7 @@ pub const ANCHORS: [&str; 6] = ["origin", "feet", "head", "hand_l", "hand_r", "i
 pub const ATTACH: [&str; 4] = ["path", "left_of_clawd", "right_of_clawd", "either_side"];
 
 /// Embedded activity files, sorted by file name.
-const SOURCES: [(&str, &str); 40] = [
+const SOURCES: [(&str, &str); 45] = [
     (
         "balloon_journey.toml",
         include_str!("../activities/balloon_journey.toml"),
@@ -94,6 +98,10 @@ const SOURCES: [(&str, &str); 40] = [
         include_str!("../activities/catch_snowflakes.toml"),
     ),
     ("chess.toml", include_str!("../activities/chess.toml")),
+    (
+        "code_laptop.toml",
+        include_str!("../activities/code_laptop.toml"),
+    ),
     ("dance.toml", include_str!("../activities/dance.toml")),
     (
         "desert_trek.toml",
@@ -118,6 +126,8 @@ const SOURCES: [(&str, &str); 40] = [
         include_str!("../activities/hot_cocoa.toml"),
     ),
     ("journal.toml", include_str!("../activities/journal.toml")),
+    ("juggle.toml", include_str!("../activities/juggle.toml")),
+    ("knit.toml", include_str!("../activities/knit.toml")),
     (
         "make_coffee.toml",
         include_str!("../activities/make_coffee.toml"),
@@ -127,6 +137,10 @@ const SOURCES: [(&str, &str); 40] = [
     (
         "paint_easel.toml",
         include_str!("../activities/paint_easel.toml"),
+    ),
+    (
+        "paper_planes.toml",
+        include_str!("../activities/paper_planes.toml"),
     ),
     (
         "photography.toml",
@@ -165,6 +179,10 @@ const SOURCES: [(&str, &str); 40] = [
     ("stroll.toml", include_str!("../activities/stroll.toml")),
     ("sweep.toml", include_str!("../activities/sweep.toml")),
     ("tennis.toml", include_str!("../activities/tennis.toml")),
+    (
+        "toast_marshmallows.toml",
+        include_str!("../activities/toast_marshmallows.toml"),
+    ),
     (
         "warm_hands.toml",
         include_str!("../activities/warm_hands.toml"),

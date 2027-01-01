@@ -514,6 +514,78 @@ pub const YOGA_MAT: PixelMap = PixelMap {
     colors: &[('H', HAT), ('h', HAT_DARK)],
 };
 
+/// A fox sitting, its tail round its feet, looking right: now and then one
+/// comes to see what Clawd is doing (project art, CC BY 4.0).
+pub const FOX: PixelMap = PixelMap {
+    width: 14,
+    height: 12,
+    rows: &[
+        ".......K...K..",
+        ".......OO.OO..",
+        ".......OOOOO..",
+        ".......OKOOK..",
+        ".......OOOOOOK",
+        "........PPPP..",
+        "......OOOPP...",
+        ".....OOOOPP...",
+        "....OOOOOPO...",
+        "PP..OOOOOOO...",
+        "POOOOOOOOKO...",
+        ".OOOOOOO.K.K..",
+    ],
+    colors: &[('O', FIRE_ORANGE), ('P', PAGE), ('K', INK_DARK)],
+};
+
+/// An open laptop, its screen still on: the unattended variant of coding
+/// (project art, CC BY 4.0).
+pub const LAPTOP: PixelMap = PixelMap {
+    width: 11,
+    height: 8,
+    rows: &[
+        "KKKKKKKKK..",
+        "KPP.PPP.K..",
+        "K.LLL...K..",
+        "K.PP.PP.K..",
+        "K...LL..K..",
+        "KKKKKKKKK..",
+        ".sssssssss.",
+        "SSSSSSSSSSS",
+    ],
+    colors: &[
+        ('K', INK_DARK),
+        ('P', PAGE),
+        ('L', SPARK),
+        ('s', STEEL_DARK),
+        ('S', STEEL),
+    ],
+};
+
+/// A basket of yarn, a strand trailing from it: the set piece for knitting
+/// (project art, CC BY 4.0).
+pub const YARN_BASKET: PixelMap = PixelMap {
+    width: 12,
+    height: 9,
+    rows: &[
+        "...RR..HH...",
+        "..RrRRHhHH..",
+        "..RRrRHHhH..",
+        "WWWWWWWWWWW.",
+        "wWwWwWwWwWw.",
+        "WwWwWwWwWwW.",
+        "wWwWwWwWwWw.",
+        ".WwWwWwWwW.R",
+        ".wwwwwwwwwRR",
+    ],
+    colors: &[
+        ('R', KITE_RED),
+        ('r', BRASS),
+        ('H', HAT),
+        ('h', HAT_DARK),
+        ('W', WOOD),
+        ('w', WOOD_DARK),
+    ],
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -547,6 +619,9 @@ mod tests {
             CAMERA_TRIPOD,
             SANDCASTLE,
             YOGA_MAT,
+            FOX,
+            LAPTOP,
+            YARN_BASKET,
         ] {
             assert_eq!(map.rows.len() as u32, map.height);
             for row in map.rows {

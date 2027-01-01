@@ -5,6 +5,8 @@
 //! - `skipping_stone`: a flat stone from the hand, out over the water past
 //!   the pier's end, skipping three times, each hop shorter and lower, with
 //!   a splash at every touch; then it sinks.
+//! - `paper_plane`: a folded dart that climbs, loops once and glides off into
+//!   the distance, smaller as it goes.
 
 use crate::IndexedImage;
 use crate::atlas::GlyphAtlas;
@@ -40,6 +42,7 @@ pub(crate) fn draw_projectile(
         "skipping_stone" => skipping_stone(img, drawn, graph, atlas, palette, a, elapsed_ms, clock),
         "snowball" => snowball(img, drawn, graph, atlas, palette, a, elapsed_ms, clock),
         "tennis_ball" => tennis_ball(img, drawn, graph, palette, a, elapsed_ms),
+        "paper_plane" => paper_plane(img, drawn, graph, palette, a, elapsed_ms),
         _ => {}
     }
 }
@@ -95,6 +98,87 @@ fn tennis_ball(
         sc * 2,
         palette.sprite_index(TENNIS_BALL),
     );
+}
+
+/// How long a paper plane is in the air.
+const PLANE_MS: u64 = 4500;
+
+/// Where a paper plane is at `u` (0 to 1) of its flight: cells of a character
+/// pixel ahead of the hand and above it.
+fn plane_at(u: f64) -> (f64, f64) {
+    use std::f64::consts::TAU;
+    // The loop, between these two moments, rolls the path round a circle
+    // that its own speed has already opened out.
+    const LOOP: (f64, f64) = (0.22, 0.48);
+    const R: f64 = 7.0;
+    let (ahead, above) = (
+        118.0 * u,
+        26.0 * (1.0 - (1.0 - 2.0 * u).powi(2)).max(-0.4) * 0.8,
+    );
+    let q = ((u - LOOP.0) / (LOOP.1 - LOOP.0)).clamp(0.0, 1.0);
+    (
+        ahead + R * clairlune_scene::math::sin(TAU * q),
+        above + R * (1.0 - clairlune_scene::math::sin(TAU * (q + 0.25))),
+    )
+}
+
+fn paper_plane(
+    img: &mut IndexedImage,
+    drawn: &mut Vec<PixelRect>,
+    graph: &SceneGraph,
+    palette: &IndexedPalette,
+    a: &Anchor,
+    elapsed_ms: u64,
+) {
+    if elapsed_ms >= PLANE_MS {
+        return;
+    }
+    let u = elapsed_ms as f64 / PLANE_MS as f64;
+    let ((x, y), (nx, ny)) = (plane_at(u), plane_at(u + 0.01));
+    let (sc, dir) = (f64::from(a.sc), f64::from(a.dir));
+    let (cx, cy) = (f64::from(a.x) + dir * x * sc, f64::from(a.y) - y * sc);
+    // Which way it points, to the nearest eighth of a turn.
+    let (vx, vy) = (nx - x, ny - y);
+    let steep = vy.abs() > vx.abs() * 2.4;
+    let level = vx.abs() > vy.abs() * 2.4;
+    // The dart, nose to the right: (along, across, length), its keel last.
+    const FLAT: [(i32, i32, i32); 4] = [(-3, -1, 2), (-2, 0, 4), (0, 1, 4), (0, 2, 1)];
+    const SLANTED: [(i32, i32, i32); 5] =
+        [(1, -3, 2), (-1, -2, 4), (-3, -1, 5), (-1, 0, 2), (-1, 1, 1)];
+    let shape: &[(i32, i32, i32)] = if steep || level { &FLAT } else { &SLANTED };
+    let paper = match graph.theme {
+        Theme::Dark => SNOW_LIGHT,
+        Theme::Light => SNOW_DARK,
+    };
+    let color = palette.sprite_index(paper);
+    // Off into the distance: down to a third of its size.
+    let unit = ((sc * (1.0 - 0.66 * u)).round() as i32).max(1);
+    let (fx, fy) = (
+        if vx * dir < 0.0 { -1 } else { 1 },
+        if vy < 0.0 { 1 } else { -1 },
+    );
+    for &(along, across, len) in shape {
+        for i in along..along + len {
+            // Flat: as drawn. Steep: turned on its tail or its nose.
+            let (px, py) = if steep {
+                (across * fx, i * fy)
+            } else if level {
+                (i * fx, across)
+            } else {
+                (i * fx, across * -fy)
+            };
+            fill(
+                img,
+                drawn,
+                graph,
+                cx.round() as i32 + px * unit,
+                cy.round() as i32 + py * unit,
+                unit,
+                unit,
+                color,
+            );
+        }
+    }
 }
 
 /// A snowball from the hand to the snowman's middle on a short arc, then a

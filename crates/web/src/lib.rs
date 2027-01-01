@@ -622,12 +622,27 @@ mod tests {
 
     #[test]
     fn the_same_seed_draws_the_same_scene_as_the_cli() {
-        let (h, _) = new_scene(r#"{"seed":42,"width":256,"height":144,"theme":"light"}"#).unwrap();
+        // clairlune-cli composes with the default context, theme unknown. A
+        // still snaps what drifts to the grid while the page moves it
+        // smoothly, so the scene is one where nothing does.
+        let (seed, recipe) = (42..400u64)
+            .map(|s| {
+                let r = compose(s, Aspect::from_size(256, 144), &ContentContext::default());
+                (s, r)
+            })
+            .find(|(_, r)| {
+                let a = r.activity.as_deref().and_then(|a| builtin_catalog().get(a));
+                let calm = a.is_some_and(|a| a.effects.is_empty() && a.props.is_empty());
+                r.light_tod.is_some() && r.weather == "none" && !r.is_journey() && calm
+            })
+            .expect("a calm scene by day");
+        let (h, _) = new_scene(&format!(
+            r#"{{"seed":{seed},"width":256,"height":144,"theme":"light"}}"#
+        ))
+        .unwrap();
         let hero = cl_scene_hero_ms(h);
         cl_scene_frame(h, hero);
         let ours = with(|e| scene_mut(e, h).unwrap().frame.image().pixels.clone());
-        // clairlune-cli composes with the default context, theme unknown.
-        let recipe = compose(42, Aspect::from_size(256, 144), &ContentContext::default());
         let opts = BuildOptions {
             width: 256,
             height: 144,

@@ -1162,6 +1162,7 @@ pub fn build_photo_package(
         contrast: "normal".into(),
         zoom: "close".into(),
         letters: letters.into(),
+        moment: String::new(),
     };
 
     ScenePackage::from_custom(recipe, width, height, custom_themes).map_err(|e| e.to_string())

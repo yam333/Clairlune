@@ -90,6 +90,9 @@ pub(crate) struct Dither<'a> {
     /// Where things standing in the sky start, per column (normalised y),
     /// when the landscape draws them as dark shapes against it.
     pub standing: Option<&'a [f64]>,
+    /// The landscape is its land (terraces, a village in the trees): what is
+    /// drawn on it stands out from it, rather than being faint texture.
+    pub drawn_land: bool,
 }
 
 /// Columns either side over which the land line is taken at its lowest, so
@@ -187,7 +190,9 @@ pub(crate) fn dither(ctx: &Ctx, cells: &mut [Cell], d: &Dither) {
                 sky_ink(ny).max(mark)
             } else {
                 let depth = ny - top;
-                if dark {
+                if d.drawn_land {
+                    if dark { mark * 0.85 } else { 0.14 + mark * 0.6 }
+                } else if dark {
                     // Dark land: its texture faint, a haze of dots just
                     // under the ridge line.
                     (mark * 0.4).max(0.22 * (1.0 - depth / 0.1).max(0.0))

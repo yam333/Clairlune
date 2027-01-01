@@ -33,7 +33,7 @@ fn group_left(ctx: &Ctx) -> bool {
 
 /// Whether a stamp `half` columns either side of `col` stays clear of the
 /// focal group (with a few columns to spare).
-fn clear_of_group(ctx: &Ctx, col: i64, half: i64) -> bool {
+pub(crate) fn clear_of_group(ctx: &Ctx, col: i64, half: i64) -> bool {
     let g0 = ctx.co.col_of(f64::from(ctx.gx0)) - 3;
     let g1 = ctx.co.col_of(f64::from(ctx.gx1)) + 3;
     col + half < g0 || col - half > g1
@@ -45,7 +45,7 @@ fn row_top(ctx: &Ctx, row: i64) -> f64 {
 }
 
 /// Keeps the sky pass's stars off columns `c0..=c1` from `top_row` down.
-fn shelter(ctx: &Ctx, sky: &mut [f64], c0: i64, c1: i64, top_row: i64) {
+pub(crate) fn shelter(ctx: &Ctx, sky: &mut [f64], c0: i64, c1: i64, top_row: i64) {
     let y = row_top(ctx, top_row - 1);
     let mut before = ctx.unsheltered.borrow_mut();
     for c in c0.max(0)..=c1.min(i64::from(ctx.cols) - 1) {
@@ -55,13 +55,13 @@ fn shelter(ctx: &Ctx, sky: &mut [f64], c0: i64, c1: i64, top_row: i64) {
     }
 }
 
-fn width(shape: &[&str]) -> i64 {
+pub(crate) fn width(shape: &[&str]) -> i64 {
     shape.iter().map(|l| l.len()).max().unwrap_or(0) as i64
 }
 
 /// Writes one cell if it is on screen, at full shade even below the platform
 /// line (`put` dims there): for the few things meant to catch the eye.
-fn put_bright(ctx: &Ctx, cells: &mut [Cell], col: i64, row: i64, glyph: u8, shade: f64) {
+pub(crate) fn put_bright(ctx: &Ctx, cells: &mut [Cell], col: i64, row: i64, glyph: u8, shade: f64) {
     if col < 0 || row < 0 || col >= i64::from(ctx.cols) || row >= i64::from(ctx.rows) {
         return;
     }
@@ -73,7 +73,14 @@ fn put_bright(ctx: &Ctx, cells: &mut [Cell], col: i64, row: i64, glyph: u8, shad
 
 /// Like `stamp` (bottom-centre on `(col, row)`), but solid: the spaces inside
 /// each line's outline are cleared, and nothing is dimmed.
-fn stamp_solid(ctx: &Ctx, cells: &mut [Cell], shape: &[&str], col: i64, row: i64, shade: f64) {
+pub(crate) fn stamp_solid(
+    ctx: &Ctx,
+    cells: &mut [Cell],
+    shape: &[&str],
+    col: i64,
+    row: i64,
+    shade: f64,
+) {
     let h = shape.len() as i64;
     for (dy, line) in shape.iter().enumerate() {
         let w = line.len() as i64;
@@ -89,6 +96,27 @@ fn stamp_solid(ctx: &Ctx, cells: &mut [Cell], shape: &[&str], col: i64, row: i64
                 (id(ch), shade)
             };
             put_bright(ctx, cells, c, r, glyph, s);
+        }
+    }
+}
+
+/// Redraws a stamp's lamps and windows (the glyphs in `lamps`) at their own
+/// shade, over the same stamp drawn by [`stamp_solid`].
+pub(crate) fn light_up(
+    ctx: &Ctx,
+    cells: &mut [Cell],
+    shape: &[&str],
+    (col, row): (i64, i64),
+    lamps: &str,
+    shade: f64,
+) {
+    let h = shape.len() as i64;
+    for (dy, line) in shape.iter().enumerate() {
+        for (dx, ch) in line.chars().enumerate() {
+            if lamps.contains(ch) {
+                let c = col - line.len() as i64 / 2 + dx as i64;
+                put_bright(ctx, cells, c, row - h + 1 + dy as i64, id(ch), shade);
+            }
         }
     }
 }
@@ -130,14 +158,28 @@ pub(crate) struct Disc {
     top: i64,
 }
 
+impl Disc {
+    /// Keeps the stars off it.
+    pub fn shelter(&self, ctx: &Ctx, sky: &mut [f64]) {
+        shelter(ctx, sky, self.c0, self.c1, self.top);
+    }
+}
+
+/// Where the sun or moon of [`desert_sky`] stands: its middle and radius in
+/// pixels (the same at every time of day).
+pub(crate) fn desert_sun(ctx: &Ctx) -> (f64, f64) {
+    let seed = hash_label(ctx.terrain, "desert_sky");
+    let side = 0.66 + 0.16 * pick(seed, 1, 0);
+    let cx = ctx.co.w * if group_left(ctx) { side } else { 1.0 - side };
+    (cx, ctx.unit * (0.14 + 0.05 * pick(seed, 2, 0)))
+}
+
 /// A big sun low on the horizon, striped below its middle, at sunrise, golden
 /// hour and dusk; a smaller one high up at noon; a big pale moon rising after
 /// dark. Painted before the mesas, which then cut it.
 pub(crate) fn desert_sky(ctx: &Ctx, cells: &mut [Cell]) -> Option<Disc> {
     let seed = hash_label(ctx.terrain, "desert_sky");
-    let side = 0.66 + 0.16 * pick(seed, 1, 0);
-    let cx = ctx.co.w * if group_left(ctx) { side } else { 1.0 - side };
-    let r = ctx.unit * (0.14 + 0.05 * pick(seed, 2, 0));
+    let (cx, r) = desert_sun(ctx);
     let cy = ctx.co.h * (ctx.horizon - 0.09);
     let centre = row_at(ctx, cy / ctx.co.h);
     // Nothing below the ground line: the layout there is the same in both
@@ -224,7 +266,7 @@ pub(crate) fn desert_plants(
     sun: Option<Disc>,
 ) {
     if let Some(s) = sun {
-        shelter(ctx, sky, s.c0, s.c1, s.top);
+        s.shelter(ctx, sky);
     }
     let seed = hash_label(ctx.terrain, "desert_plants");
     for (li, layer, spacing, shade) in [(0i64, far, 28u32, 0.55), (1, near, 18, 0.8)] {

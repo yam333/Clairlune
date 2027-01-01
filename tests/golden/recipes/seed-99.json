@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "warm_hands",
-  "archetype": "standing_stones",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "snowballs",
+  "archetype": "snowfield",
   "light_tod": "noon",
-  "dark_tod": "deep_dusk",
-  "platform": "grassy_bank",
+  "dark_tod": "dusk",
+  "platform": "ice_shelf",
   "props": [
-    "campfire"
+    "snowman"
   ],
-  "weather": "none",
+  "weather": "spindrift",
   "composition": {
     "horizon_pm": 571,
     "focus_x_pm": 505,

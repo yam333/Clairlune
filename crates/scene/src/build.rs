@@ -344,10 +344,24 @@ fn build_scene(
                 standing: crate::archetype::archetype(&recipe.archetype)
                     .is_some_and(|a| a.silhouettes)
                     .then_some(sky_limit.as_slice()),
+                drawn_land: terrain::drawn_land(&recipe.archetype),
             },
         );
     } else {
         crate::look::line_contrast(&mut cells, &recipe.contrast);
+    }
+
+    // ---- A rare moment in the sky or out at sea (an eclipse darkens its
+    // disc here, over whichever look the sky is in). ----
+    let group_top = i64::from(platform_row) - i64::from(group_h) / i64::from(grid.cell_h);
+    let moment = (!recipe.moment.is_empty())
+        .then(|| {
+            crate::moments::paint(&ctx, &mut cells, &sky_limit, group_top);
+            crate::moments::emitter(&ctx, &sky_limit, group_top)
+        })
+        .flatten();
+    if let Some(e) = &moment {
+        crate::moments::clear_way(&ctx, &mut cells, e);
     }
 
     // ---- Light: vignette at the centre, warm glow around a light source. ----
@@ -394,6 +408,11 @@ fn build_scene(
         && (kind != WeatherKind::Confetti || recipe.generator_version >= 4)
         && kind.shows_at(tod)
     {
+        let mut drops = weather_set(kind, seed, aspect, pace);
+        crate::sky_weather::settle(kind, &mut drops, horizon, group_cx < wf * 0.5, |x| {
+            let col = co.col_of(x * wf).clamp(0, i64::from(cols) - 1);
+            sky_limit[col as usize]
+        });
         emitters.push(Emitter {
             kind: EmitterKind::Weather(kind),
             origin_x: 0.0,
@@ -401,11 +420,13 @@ fn build_scene(
             unit,
             intensity: 1.0,
             embers: Vec::new(),
-            drops: weather_set(kind, seed, aspect, pace),
+            drops,
             size: (wf, hf),
             pace,
         });
     }
+
+    emitters.extend(moment);
 
     // ---- A journey: the strips, and the ground under the feet, the highest
     // point across the middle of the feet so they never sink into a rise. ----

@@ -52,7 +52,7 @@ pub(crate) const ZOOMS: [Item; 3] = [
     ("vast", "Vast", "Clawd tiny in a huge landscape"),
 ];
 
-pub(crate) const LANDSCAPES: [Item; 37] = [
+pub(crate) const LANDSCAPES: [Item; 47] = [
     ("canyon", "Canyon", ""),
     ("mountains", "Mountains", ""),
     ("forest", "Forest", ""),
@@ -154,9 +154,31 @@ pub(crate) const LANDSCAPES: [Item; 37] = [
         "Glasshouse",
         "Palms and ferns under iron and glass",
     ),
+    ("salt_flats", "Salt flats", "Wet salt mirroring the sky"),
+    ("pyramids", "Pyramids", "Old stone in the sand, a caravan"),
+    ("sunflowers", "Sunflowers", "Rows of them to the horizon"),
+    ("icebergs", "Icebergs", "Drifting on a cold sea"),
+    ("hot_springs", "Hot springs", "Steaming pools, a bathhouse"),
+    (
+        "rice_terraces",
+        "Rice terraces",
+        "Flooded steps down a hillside",
+    ),
+    ("castle", "Castle", "Towers on a hill over a village"),
+    (
+        "sky_islands",
+        "Sky islands",
+        "Floating rocks, bridges and falls",
+    ),
+    (
+        "treehouses",
+        "Treehouses",
+        "A village in the trees, rope bridges",
+    ),
+    ("funfair", "Funfair", "A big wheel, a coaster and tents"),
 ];
 
-pub(crate) const ACTIVITIES: [Item; 40] = [
+pub(crate) const ACTIVITIES: [Item; 45] = [
     ("warm_hands", "Campfire", "Warming hands by a fire"),
     ("stroll", "Strolling", ""),
     ("stargaze", "Stargazing", "Night only"),
@@ -221,11 +243,20 @@ pub(crate) const ACTIVITIES: [Item; 40] = [
     ("yoga", "Yoga", "Stretches by a mat"),
     ("nap", "Napping", "Dozing by a log"),
     ("journal", "Journaling", "Writing in a notebook"),
+    ("code_laptop", "Coding", "On a laptop"),
+    ("juggle", "Juggling", "Three balls, daytime"),
+    (
+        "toast_marshmallows",
+        "Marshmallows",
+        "Toasted over a fire, in the evening",
+    ),
+    ("paper_planes", "Paper planes", "Folded and thrown, daytime"),
+    ("knit", "Knitting", "A long striped scarf"),
 ];
 
 /// Weather that shows as particles. Clear weather ("none", "stars") is
 /// always allowed so every scene has something to fall back to.
-pub(crate) const WEATHER: [Item; 26] = [
+pub(crate) const WEATHER: [Item; 31] = [
     ("snow", "Snow", ""),
     ("rain", "Rain", ""),
     ("fireflies", "Fireflies", ""),
@@ -260,5 +291,10 @@ pub(crate) const WEATHER: [Item; 26] = [
         "Dragonflies",
         "Darting over the water by day",
     ),
+    ("clouds", "Clouds", "Sailing by in the daytime"),
+    ("distant_storm", "Distant storm", "Lightning a long way off"),
+    ("rainbow", "Rainbow", "By day, after the rain"),
+    ("aurora", "Aurora", "Northern lights after dark"),
+    ("dust_devil", "Dust devil", "Spinning over dry land"),
 ];
 pub(crate) const CLEAR_WEATHER: [&str; 2] = ["none", "stars"];

@@ -1,0 +1,42 @@
+# Paper planes: fold one, send it off, and watch it loop once and sail away.
+id = "paper_planes"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "birds", "butterflies", "petals", "leaves", "seeds"]
+
+[motion]
+type = "stationary"
+face = "open"
+
+[animation]
+start = "fold"
+
+[animation.states.fold]
+loop = true
+dwell_s = [3, 5]
+next = { throw = 1.0 }
+
+# One-shot: aim and throw.
+[animation.states.throw]
+next = { watch = 1.0 }
+
+# The plane sails off (the flight takes about 4.5 s).
+[animation.states.watch]
+loop = true
+dwell_s = [4.8, 6.5]
+next = { fold = 1.0 }
+
+[[effects]]
+type = "projectile"
+preset = "paper_plane"
+at = "hand_r"
+states = ["watch"]
+
+[gif]
+loop_script = ["fold", "throw", "watch"]
+
+[unattended]
+props = ["book_closed"]

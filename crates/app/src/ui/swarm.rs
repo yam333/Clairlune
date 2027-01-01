@@ -312,6 +312,7 @@ impl Desk {
                     theme: dice.pick(&["dark", "light", ""]).to_string(),
                     archetype: "shore".into(),
                     activity: dice.pick(&[None, Some("stroll".into())]).clone(),
+                    moment: ["whale", "no_such_moment"].get(i).map(|m| m.to_string()),
                     label: dice.chance(4).then(|| names(&mut dice)),
                     pinned: dice.chance(3),
                     bytes: *dice.pick(&[0, 1, 900_000, 40_000_000, u64::MAX / 100]),

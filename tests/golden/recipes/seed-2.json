@@ -5,14 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "hike_ridge",
-  "archetype": "mountains",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "bubbles",
+  "archetype": "volcano",
   "light_tod": "morning",
-  "dark_tod": "night",
+  "dark_tod": null,
   "platform": "rock_ledge",
   "props": [],
-  "weather": "stars",
+  "weather": "cinders",
   "composition": {
     "horizon_pm": 672,
     "focus_x_pm": 694,
@@ -22,9 +22,7 @@
     "cliff_layers": 3,
     "prop_left": false,
     "motion_speed_cc": 0,
-    "pace_half_pm": 0,
-    "journey_pace_c": 518,
-    "landmark": "twin_peaks"
+    "pace_half_pm": 0
   },
   "palette": {
     "light": "paper_day",

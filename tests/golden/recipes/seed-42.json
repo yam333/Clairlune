@@ -5,14 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "balloon_journey",
-  "archetype": "mountains",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "gardening",
+  "archetype": "desert",
   "light_tod": "golden_hour",
   "dark_tod": null,
-  "platform": "rock_ledge",
-  "props": [],
-  "weather": "none",
+  "platform": "dune_crest",
+  "props": [
+    "flower_pots"
+  ],
+  "weather": "sandstorm",
   "composition": {
     "horizon_pm": 697,
     "focus_x_pm": 659,
@@ -22,9 +24,7 @@
     "cliff_layers": 3,
     "prop_left": true,
     "motion_speed_cc": 0,
-    "pace_half_pm": 0,
-    "journey_pace_c": 200,
-    "landmark": "twin_peaks"
+    "pace_half_pm": 0
   },
   "palette": {
     "light": "sand_day",

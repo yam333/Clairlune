@@ -1,0 +1,37 @@
+# Juggling three balls, now and then higher, with a bow to finish.
+id = "juggle"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "shore", "indoor"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk"]
+weather = ["none", "birds", "butterflies", "petals", "leaves", "seeds", "dust"]
+
+[motion]
+type = "stationary"
+
+[props.basket]
+attach = "either_side"
+
+[animation]
+start = "juggle"
+
+[animation.states.juggle]
+loop = true
+dwell_s = [4, 8]
+next = { high = 0.6, bow = 0.4 }
+
+[animation.states.high]
+loop = true
+dwell_s = [2.8, 5]
+next = { juggle = 0.6, bow = 0.4 }
+
+# One-shot.
+[animation.states.bow]
+next = { juggle = 1.0 }
+
+[gif]
+loop_script = ["juggle", "high", "bow"]
+
+[unattended]
+props = ["basket"]

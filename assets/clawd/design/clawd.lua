@@ -75,7 +75,8 @@ M.along = along
 --   arm_l, arm_r   "rest" | "out" | "up" | { dx, dy } hand position from the shoulder
 --   reach, wiggle  extra length / 1 px raise for "out" and "up" arms
 --   hold     { item, angle, hand = "r" }  item: wand, racket, ski_pole, walking_stick, mug, chess_piece, rod, stone, broom, brush, snowball, apple, bubble_wand,
---            watering_can, flute, camera, binoculars, spade
+--            watering_can, flute, camera, binoculars, spade, laptop, marshmallow, toasted_marshmallow,
+--            roasting_stick, paper, paper_plane
 --   costume  { "wizard_hat", "beanie", "goggles", "backpack", "scarf" }
 --   legs     "stand" | "walk_a" | "walk_b" | "ski"
 function M.pose(o)
@@ -274,6 +275,46 @@ function ITEMS.apple(c, x, y)
   c.rect(x - 1, y - 2, 2, 2, P.red)
   c.px(x, y - 3, P.wood_dark) -- the stem (the character has 16 colours)
   return { x, y - 3 }
+end
+-- Shaded paper, the same as the lines in the book.
+local FOLD = { 0xC8, 0xC2, 0xB0 }
+function ITEMS.laptop(c, x, y)
+  -- A laptop on the lap, seen from behind: the lid with a small light on
+  -- it, the edge of the keyboard under it. The lid's top is the tip.
+  c.rect(x - 4, y - 3, 9, 5, P.metal_dark)
+  c.rect(x - 4, y - 3, 9, 1, FOLD)
+  c.px(x, y - 1, P.spark)
+  c.rect(x - 5, y + 2, 11, 1, FOLD)
+  return { x, y - 4 }
+end
+-- A long stick for the fire; `tip` colours the marshmallow on its end
+-- (none: a bare stick).
+local function roasting_stick(c, x, y, deg, tip)
+  local bx, by = along(x, y, deg + 180, 2)
+  local tx, ty = along(x, y, deg, 9)
+  line(c, bx, by, tx, ty, P.wood)
+  if tip then
+    c.rect(tx - 1, ty - 1, 3, 3, tip)
+    if tip == P.white then c.rect(tx - 1, ty + 1, 3, 1, P.brass) end
+  end
+  return { tx, ty - 2 }
+end
+function ITEMS.marshmallow(c, x, y, deg) return roasting_stick(c, x, y, deg, P.white) end
+function ITEMS.toasted_marshmallow(c, x, y, deg) return roasting_stick(c, x, y, deg, P.brass) end
+function ITEMS.roasting_stick(c, x, y, deg) return roasting_stick(c, x, y, deg) end
+function ITEMS.paper_plane(c, x, y)
+  -- A folded dart held by its keel, nose to the right.
+  c.rect(x - 3, y - 2, 2, 1, P.white)
+  c.rect(x - 2, y - 1, 4, 1, P.white)
+  c.rect(x, y, 4, 1, P.white)
+  c.rect(x, y + 1, 1, 1, FOLD)
+  return { x + 4, y }
+end
+function ITEMS.paper(c, x, y)
+  -- A sheet being folded: one corner turned down.
+  c.rect(x - 2, y - 2, 6, 4, P.white)
+  c.px(x + 3, y - 2, FOLD)
+  return { x + 1, y - 3 }
 end
 function ITEMS.chess_piece(c, x, y)
   c.px(x, y - 3, P.ink)

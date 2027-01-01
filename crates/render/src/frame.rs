@@ -666,7 +666,11 @@ fn draw_effects(
                 if inside {
                     let steam = matches!(
                         preset,
-                        Preset::Steam | Preset::SnowSpray | Preset::Bubbles | Preset::Drops
+                        Preset::Steam
+                            | Preset::SnowSpray
+                            | Preset::Bubbles
+                            | Preset::Drops
+                            | Preset::Code
                     );
                     draw_particle_at(img, drawn, graph, atlas, x, y, p.glyph, p.level, steam);
                 }
@@ -688,7 +692,11 @@ fn draw_effects(
                 p.level,
                 matches!(
                     preset,
-                    Preset::Steam | Preset::SnowSpray | Preset::Bubbles | Preset::Drops
+                    Preset::Steam
+                        | Preset::SnowSpray
+                        | Preset::Bubbles
+                        | Preset::Drops
+                        | Preset::Code
                 ),
                 true,
             );

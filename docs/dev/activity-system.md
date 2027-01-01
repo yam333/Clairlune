@@ -82,7 +82,7 @@ Interaction comes from a **fixed set of effect types**, each implemented once in
 |---|---|---|
 | `particles` at an anchor | glyph particles from a point on the character or a prop, following it every frame | wand sparkles (`*` `+` `'`), mug steam (`~` `'`), snow spray at the skis, music notes from a guitar, `z` for sleeping, hearts |
 | `trail` | marks written into the glyph grid along the motion path, baked into the background | ski tracks `=`, footprints `.` `:` in snow or sand, a boat wake |
-| `projectile` | an object on a periodic arc between two points, with an impact puff | tennis ball against a wall, skipped stones, snowballs, a thrown stick |
+| `projectile` | an object on a periodic arc between two points, with an impact puff | tennis ball against a wall, skipped stones, snowballs, paper planes, a thrown stick |
 | `prop_anim` | a set piece's own frames, on its own timer or tied to a state | chess piece moving, coffee machine dripping, page turning, a bobbing float |
 | `light` | a light source at an anchor or prop; uses the existing glow bands | lantern, wand glow, a desk lamp, a candle |
 | `ground_mark` | a static mark under or around the focal group | rune circle under a wizard, picnic blanket, chalk court lines |
@@ -159,7 +159,7 @@ Each wave adds one engine capability and the activities it unlocks. Waves map on
 | A | Frames by state, anchor `particles`, held items, `light` | warming hands, wizard magic, making coffee (camp stove), reading by a lantern, guitar | M3 |
 | B | Set pieces with `prop_anim`, `sit` pose, `ground_mark` | chess, painting at an easel, tea or coffee table, picnic, fishing off a ledge | M3/M4 |
 | C | `path` motion on slopes and trails, `trail` effect | skiing, sledding, hiking, sandboarding, strolling a shore | M4 |
-| D | `projectile` | tennis, skipping stones, snowball throwing, kicking a ball | M4 |
+| D | `projectile` | tennis, skipping stones, snowball throwing, paper planes, kicking a ball | M4 |
 | E | `fly` and `bob` motion | broom flight (wizard), kite, hot-air balloon, rowing | M4 |
 | F | `interior` archetype with a window view | coffee at a counter, chess indoors, coding at a desk, the wizard's study | M4+ |
 | G | Seasonal and celebration sets, more costumes | snowman, fireworks, birthday cake, leaf piles | ongoing |

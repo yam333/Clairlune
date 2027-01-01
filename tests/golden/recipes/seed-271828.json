@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "paint_easel",
-  "archetype": "great_tree",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "meditate",
+  "archetype": "ruins",
   "light_tod": "morning",
   "dark_tod": "dusk",
-  "platform": "grassy_bank",
+  "platform": "rock_ledge",
   "props": [
-    "easel"
+    "stone_pile"
   ],
-  "weather": "sky_lanterns",
+  "weather": "seeds",
   "composition": {
     "horizon_pm": 641,
     "focus_x_pm": 650,

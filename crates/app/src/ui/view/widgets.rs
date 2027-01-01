@@ -1047,6 +1047,11 @@ pub(crate) fn weather_glyph(id: &str) -> Option<&'static str> {
         "bats" => "^",
         "spindrift" => "-",
         "dragonflies" => "+",
+        "clouds" => "%",
+        "distant_storm" => "/",
+        "rainbow" => ")",
+        "aurora" => "|",
+        "dust_devil" => "@",
         _ => return None,
     })
 }

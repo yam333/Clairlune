@@ -1,0 +1,37 @@
+# Knitting a long striped scarf beside a basket of yarn.
+id = "knit"
+weight = 1.0
+
+[requires]
+terrain = ["flat", "ledge", "rooftop", "indoor"]
+time_of_day = ["morning", "noon", "golden_hour", "dusk", "deep_dusk", "night"]
+weather = ["none", "snow", "leaves", "petals", "fog", "birds", "stars", "sparkle"]
+
+[motion]
+type = "stationary"
+
+[props.yarn_basket]
+attach = "either_side"
+
+[animation]
+start = "knit"
+
+[animation.states.knit]
+loop = true
+dwell_s = [5, 10]
+next = { rest = 0.55, admire = 0.45 }
+
+[animation.states.rest]
+loop = true
+dwell_s = [1.8, 3.6]
+next = { knit = 1.0 }
+
+# One-shot.
+[animation.states.admire]
+next = { knit = 1.0 }
+
+[gif]
+loop_script = ["knit", "admire"]
+
+[unattended]
+props = ["yarn_basket"]

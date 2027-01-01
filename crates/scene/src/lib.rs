@@ -23,12 +23,14 @@ pub mod ident;
 pub(crate) mod local_weather;
 pub(crate) mod look;
 pub mod math;
+pub mod moments;
 pub mod noise;
 pub mod palette;
 pub mod particles;
 pub mod placeholder;
 pub mod recipe;
 pub mod rng;
+pub(crate) mod sky_weather;
 pub(crate) mod terrain;
 
 pub use activity::{Activity, Catalog};

@@ -6,7 +6,7 @@ use crate::activity::{Activity, MotionKind};
 use crate::graph::CHARACTER_BOX;
 use crate::graph::{CharacterTrack, Motion, SpriteInstance, SpriteKind};
 use crate::math::pm;
-use crate::recipe::SceneRecipe;
+use crate::recipe::{SceneRecipe, TimeOfDay};
 
 /// Character height as a fraction of the screen's short side (upper bound).
 const CHARACTER_MAX_FRACTION: f64 = 0.09;
@@ -80,6 +80,8 @@ fn prop_kind(id: &str) -> Option<SpriteKind> {
         "camera_tripod" => Some(SpriteKind::CameraTripod),
         "sandcastle" => Some(SpriteKind::Sandcastle),
         "yoga_mat" => Some(SpriteKind::YogaMat),
+        "laptop" => Some(SpriteKind::Laptop),
+        "yarn_basket" => Some(SpriteKind::YarnBasket),
         _ => None,
     }
 }
@@ -137,6 +139,16 @@ pub fn layout(
             }
         };
         sides.push((kind, left, id.as_str(), (def.gap * scale) as i32));
+    }
+    // The fox of a rare moment sits a little way off, on the emptier side.
+    let fox = crate::moments::moment(&recipe.moment).filter(|m| m.id == "fox");
+    if fox.is_some_and(|m| m.suits(recipe, TimeOfDay::Noon)) {
+        let on_left = sides.iter().filter(|s| s.1).count();
+        let left = match (on_left, sides.len() - on_left) {
+            (l, r) if l == r => !comp.prop_left,
+            (l, r) => l < r,
+        };
+        sides.push((SpriteKind::Fox, left, "fox", 4 * s));
     }
     let side_width = |left: bool| -> i32 {
         sides

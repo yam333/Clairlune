@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "gardening",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "stroll",
   "archetype": "viaduct",
   "light_tod": "noon",
-  "dark_tod": null,
+  "dark_tod": "night",
   "platform": "grassy_bank",
   "props": [
-    "flower_pots"
+    "lantern"
   ],
-  "weather": "birds",
+  "weather": "stars",
   "composition": {
     "horizon_pm": 638,
     "focus_x_pm": 500,
@@ -23,8 +23,8 @@
     "platform_margin_pm": 31,
     "cliff_layers": 3,
     "prop_left": false,
-    "motion_speed_cc": 0,
-    "pace_half_pm": 0
+    "motion_speed_cc": 222,
+    "pace_half_pm": 113
   },
   "palette": {
     "light": "paper_day",

@@ -5,7 +5,7 @@ import { View, prefersStill } from './engine.js';
 import { events, look } from './look.js';
 
 const SLOTS = [
-  { land: 'observatory', name: 'Observatory', theme: 'dark', live: true, seed: '12' },
+  { land: 'observatory', name: 'Observatory', theme: 'dark', live: true, seed: '8' },
   { land: 'meadow', name: 'Meadow', theme: 'light', live: false, seed: '31' },
   { land: 'fjord', name: 'Fjord', theme: 'light', live: true, seed: '7' },
   { land: 'lantern_lake', name: 'Lantern lake', theme: 'dark', live: true, seed: '5' },

@@ -5,14 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "hike_ridge",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "broom_journey",
   "archetype": "mountains",
-  "light_tod": "golden_hour",
+  "light_tod": null,
   "dark_tod": "night",
   "platform": "rock_ledge",
   "props": [],
-  "weather": "snow",
+  "weather": "aurora",
   "composition": {
     "horizon_pm": 624,
     "focus_x_pm": 348,
@@ -23,7 +23,7 @@
     "prop_left": false,
     "motion_speed_cc": 0,
     "pace_half_pm": 0,
-    "journey_pace_c": 520,
+    "journey_pace_c": 730,
     "landmark": "dome"
   },
   "palette": {

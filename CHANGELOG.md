@@ -8,6 +8,24 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Added
+
+- New landscapes: salt flats, pyramids, sunflowers, icebergs, hot springs, rice
+  terraces, a castle over its village, sky islands, a treehouse village and a
+  funfair.
+- Clawd codes on a laptop, juggles, toasts marshmallows, throws paper planes and
+  knits a scarf.
+- New weather: clouds sailing by, a distant storm, rainbows, auroras and dust
+  devils.
+- Rare moments. About one scene in two hundred has something in it you won't see
+  often. The Archive names it, so searching for it finds the wallpaper again.
+- `clairlune-cli generate --moment <id>` makes a scene with one.
+
+### Changed
+
+- With more to pick from, some seeds now come with another scene. Saved
+  wallpapers stay as they are.
+
 ## [0.37.5] - 2026-12-26
 
 ### Fixed

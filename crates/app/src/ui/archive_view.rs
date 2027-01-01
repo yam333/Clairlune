@@ -66,9 +66,14 @@ fn describe(e: &Entry) -> String {
         return "custom image".into();
     }
     let place = e.archetype.replace('_', " ");
-    match &e.activity {
+    let scene = match &e.activity {
         Some(a) => format!("{} in {place}", a.replace('_', " ")),
         None => place,
+    };
+    let moment = e.moment.as_deref();
+    match moment.and_then(clairlune_scene::moments::moment) {
+        Some(m) => format!("{scene}, {}", m.name.to_lowercase()),
+        None => scene,
     }
 }
 
@@ -466,6 +471,7 @@ mod tests {
             theme: "dark".into(),
             archetype: "city_rooftops".into(),
             activity: Some("read_lantern".into()),
+            moment: None,
             label: None,
             pinned: false,
             bytes: 0,
@@ -504,5 +510,10 @@ mod tests {
         e.pinned = true;
         assert!(matches_archive_filter(&e, "pinned"));
         assert!(!matches_archive_filter(&e, "mountains"));
+        // A rare moment is found by its name.
+        assert!(!matches_archive_filter(&e, "saucer"));
+        e.moment = Some("saucer".into());
+        assert_eq!(describe(&e), "read lantern in city rooftops, flying saucer");
+        assert!(matches_archive_filter(&e, "saucer"));
     }
 }

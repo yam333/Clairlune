@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "3844ae5398f80578",
-  "activity": "make_coffee",
-  "archetype": "windmills",
+  "content_ctx_hash": "9afa3e8355352d2f",
+  "activity": "chess",
+  "archetype": "islands",
   "light_tod": "noon",
   "dark_tod": "dusk",
-  "platform": "grassy_bank",
+  "platform": "sand_spit",
   "props": [
-    "camp_stove"
+    "chess_table"
   ],
-  "weather": "dragonflies",
+  "weather": "distant_storm",
   "composition": {
     "horizon_pm": 587,
     "focus_x_pm": 355,

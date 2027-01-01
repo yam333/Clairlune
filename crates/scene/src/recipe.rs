@@ -214,6 +214,10 @@ pub struct SceneRecipe {
     /// written).
     #[serde(default = "text", skip_serializing_if = "is_text")]
     pub letters: String,
+    /// A rare moment in the scene (one of [`crate::moments::MOMENTS`]), or
+    /// empty for none, as nearly always; then it isn't written.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub moment: String,
 }
 
 impl SceneRecipe {

@@ -3,7 +3,9 @@
 //! volcano, sky lanterns and fireworks over water and town, glowing spores
 //! and wisps in damp places, bats about old stones, spindrift off the peaks
 //! and dragonflies over still water. Each is listed only by the landscapes
-//! it belongs to (`archetype::LOCAL_WEATHERS`).
+//! it belongs to (`archetype::LOCAL_WEATHERS`). The ones with a shape of
+//! their own (clouds, a far storm, a rainbow, an aurora, dust devils) are
+//! made by `sky_weather`.
 //!
 //! Like all weather, every motion is periodic in [`LOOP_MS`], so GIFs loop.
 //! These came after the calm pace, so they only have that one.
@@ -16,6 +18,9 @@ use crate::rng::Rng;
 /// The particles of a landscape's own weather, or `None` for other kinds.
 pub(crate) fn set(kind: WeatherKind, seed: u64, aspect: f64) -> Option<Vec<Drop>> {
     use WeatherKind as K;
+    if let Some(drops) = crate::sky_weather::set(kind, seed, aspect) {
+        return Some(drops);
+    }
     let per = match kind {
         K::Spray => 70.0,
         K::Sandstorm => 150.0,
@@ -174,6 +179,9 @@ fn frac(x: f64) -> f64 {
 #[allow(clippy::option_option)]
 pub(crate) fn state(kind: WeatherKind, d: &Drop, t_ms: u64) -> Option<Option<(f64, f64, u8, u8)>> {
     use WeatherKind as K;
+    if let Some(shown) = crate::sky_weather::state(kind, d, t_ms) {
+        return Some(shown);
+    }
     let life = match kind {
         K::Spray | K::Sandstorm | K::Spindrift => 2000,
         K::Tumbleweed
@@ -356,7 +364,7 @@ fn burst(d: &Drop, p: f64) -> Option<(f64, f64, u8, u8)> {
 mod tests {
     use super::*;
 
-    const LOCAL: [WeatherKind; 11] = [
+    const LOCAL: [WeatherKind; 16] = [
         WeatherKind::Spray,
         WeatherKind::Sandstorm,
         WeatherKind::Tumbleweed,
@@ -368,6 +376,11 @@ mod tests {
         WeatherKind::Bats,
         WeatherKind::Spindrift,
         WeatherKind::Dragonflies,
+        WeatherKind::Clouds,
+        WeatherKind::DistantStorm,
+        WeatherKind::Rainbow,
+        WeatherKind::Aurora,
+        WeatherKind::DustDevil,
     ];
 
     #[test]
