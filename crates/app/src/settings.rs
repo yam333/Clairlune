@@ -232,7 +232,7 @@ pub struct Content {
     pub archetypes: Vec<String>,
     pub activities: Vec<String>,
     pub weather: Vec<String>,
-    /// How scenes may be drawn: `line`, `dither` (empty: both).
+    /// How scenes may be drawn: `line`, `dither`, `engraved` (empty: all).
     pub looks: Vec<String>,
     /// How far back the camera may stand: `close`, `wide`, `vast` (empty:
     /// all three, a different one for each wallpaper).

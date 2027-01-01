@@ -155,7 +155,8 @@ fn build_scene(
     let mut cells = vec![Cell::default(); (cols * rows) as usize];
 
     // ---- Focal group from the activity: character track, props, light. ----
-    let horizon = pm(comp.horizon_pm);
+    // (Composed between 560 and 700. Recipes edited by hand can say anything.)
+    let horizon = pm(comp.horizon_pm.clamp(300, 900));
     let platform_row = ((horizon * f64::from(rows)).round() as u32).clamp(rows / 3, rows - 4);
     let ground_y = (grid.origin_y + platform_row * grid.cell_h) as i32;
     let focal = focal::layout(recipe, activity, w, h, ground_y, grid.cell_w, grid.cell_h);

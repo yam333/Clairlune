@@ -284,6 +284,35 @@ fn theme_toggle_keeps_the_layout_on_every_landscape() {
     }
 }
 
+/// Recipes can be edited by hand: a horizon off the screen makes an odd
+/// picture, never a crash.
+#[test]
+fn a_horizon_off_the_screen_still_draws() {
+    use clairlune_scene::archetype::ARCHETYPE_INFO;
+    use clairlune_scene::{Aspect, ContentContext, compose};
+    for info in ARCHETYPE_INFO.iter().filter(|a| a.implemented) {
+        let ctx = ContentContext {
+            enabled_archetypes: vec![info.id.to_string()],
+            ..ContentContext::default()
+        };
+        let mut r = compose(7, Aspect::from_size(333, 97), &ctx);
+        for (k, pm) in [0, 1, 1000, 5000].into_iter().enumerate() {
+            r.composition.horizon_pm = pm;
+            r.look = clairlune_scene::recipe::LOOKS[k % 3].into();
+            for (width, height) in [(333, 97), (160, 90), (200, 900)] {
+                let opts = BuildOptions {
+                    width,
+                    height,
+                    theme: available_theme(&r, Theme::Dark),
+                    buddy: true,
+                };
+                // (Turning it down is fine too.)
+                let _ = build(&r, &opts);
+            }
+        }
+    }
+}
+
 /// Variety: over 1,000 seeds with default weights, no
 /// activity exceeds twice its expected share and every activity appears.
 #[test]

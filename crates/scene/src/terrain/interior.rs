@@ -84,7 +84,9 @@ pub(crate) fn background(ctx: &Ctx, cells: &mut [Cell]) -> Vec<f64> {
     for row in w.r0..w.r1 {
         for col in w.c0..w.c1 {
             let src = row + dy;
-            if !(0..i64::from(ctx.rows)).contains(&src) || !(0..cols).contains(&col) {
+            // (A recipe edited by hand can put part of the window off screen.)
+            let rows = 0..i64::from(ctx.rows);
+            if !rows.contains(&src) || !rows.contains(&row) || !(0..cols).contains(&col) {
                 continue;
             }
             // A little brighter than outside: the view is what the eye goes to.

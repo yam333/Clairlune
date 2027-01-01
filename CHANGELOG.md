@@ -34,6 +34,11 @@ earlier versions always look the same as before. The downloads are on the
 - With more to pick from, some seeds now come with another scene. Saved
   wallpapers stay as they are.
 
+### Fixed
+
+- A scene recipe edited by hand no longer crashes when its horizon is off the
+  screen.
+
 ## [0.38.0] - 2027-01-02
 
 ### Added
