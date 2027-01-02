@@ -825,6 +825,12 @@ class Hands:
         self.did.append(f"  {what}: {[(s.x, s.y, s.w, s.h, s.scale) for s in system.screens()]}")
         time.sleep(3)
         self.settle(60)
+        # Windows minimizes what was on a screen that's pulled out. Opened
+        # again, it has to come back on one that's there.
+        back = [w.title for w in system.windows() if system.unminimize(w)]
+        if back:
+            self.did.append(f"  opened again: {back}")
+            time.sleep(1.5)
         for w in system.windows():
             x, y, r, b = w.rect
             if not any(x < s.x + s.w and r > s.x and y < s.y + s.h and b > s.y for s in system.screens()):

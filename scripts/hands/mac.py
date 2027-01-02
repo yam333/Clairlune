@@ -416,6 +416,11 @@ def hide(w):
     subprocess.run(["open", "-a", "Finder", os.path.expanduser("~")], capture_output=True)
 
 
+def unminimize(w):
+    """A Mac moves windows over when a screen goes, it doesn't minimize them."""
+    return False
+
+
 def file_in_folder(path):
     """Shows the file in the Finder and says where in the window it is."""
     # Alone in a folder: icons lie over each other, and another one is taken.

@@ -264,6 +264,14 @@ def minimized(w):
     return bool(u.IsIconic(W.HWND(w.id)))
 
 
+def unminimize(w):
+    """Opens a minimized window again, as its taskbar button does."""
+    was = minimized(w)
+    if was:
+        u.PostMessageW(W.HWND(w.id), 0x112, 0xF120, 0)
+    return was
+
+
 def front():
     h = u.GetForegroundWindow()
     return (name_of(h), text_of(h), "ours" if owner(h) == app else owner(h)) if h else None
