@@ -2,6 +2,7 @@
 **/*.rs.bk
 /out/
 *.png.tmp
+__pycache__/
 # Local renders made with the CLI during development
 /renders/
 # The trailer's video and poster: published as release assets, not kept here
