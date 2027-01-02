@@ -118,6 +118,46 @@ def drag(path):
     time.sleep(0.2)
 
 
+def freeze(on):
+    """Stops the app where it is, as when the computer is busy, or lets it go on."""
+    k.OpenProcess.restype = W.HANDLE
+    h = W.HANDLE(k.OpenProcess(0x0800, False, app))
+    if not h:
+        raise OSError("the app can't be stopped")
+    nt = C.WinDLL("ntdll")
+    (nt.NtSuspendProcess if on else nt.NtResumeProcess)(h)
+    k.CloseHandle(h)
+
+
+def drag_late(a, b, released):
+    """A drag whose press the app only gets to halfway, or when it's over."""
+
+    def on_to(c, d):
+        for i in range(1, 11):
+            move(c[0] + (d[0] - c[0]) * i / 10, c[1] + (d[1] - c[1]) * i / 10)
+            time.sleep(0.02)
+
+    half = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    move(*a)
+    time.sleep(0.5)
+    freeze(True)
+    try:
+        mouse(2)
+        time.sleep(0.05)
+        on_to(a, half)
+        if released:
+            on_to(half, b)
+            mouse(4)
+        time.sleep(0.1)
+    finally:
+        freeze(False)
+    time.sleep(0.5)
+    if not released:
+        on_to(half, b)
+        time.sleep(0.25)
+        mouse(4)
+
+
 VK = {"enter": 13, "escape": 27, "tab": 9, "alt": 18, "ctrl": 17, "shift": 16, "win": 0x5B, "f4": 0x73, "up": 38,
       "down": 40, "left": 37, "right": 39, "menu": 0x5D, "f10": 0x79}  # fmt: skip
 

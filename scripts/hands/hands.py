@@ -612,6 +612,25 @@ class Hands:
         if moved and not squeezed and self.all_there(now):
             raise Wrong(f"closed at {now.rect}, it opened again at {again.rect}")
 
+    def drag_when_busy(self):
+        """The window goes as far as the mouse, also when the app comes to the
+        press late."""
+        if MAC:
+            raise Skip("Windows only: the system moves it on a Mac")
+        self.close_windows()
+        self.open_settings("Display")
+        for released in (False, True):
+            x, y, r, b = self.window("Settings: Display").rect
+            hold = (x + (r - x) * 0.6, y + system.TITLE)
+            by = self.rng.randint(60, 160), self.rng.randint(40, 90)
+            system.drag_late(hold, (hold[0] + by[0], hold[1] + by[1]), released)
+            time.sleep(1)
+            now = self.window("Settings: Display").rect
+            went = (now[0] - x, now[1] - y)
+            self.did.append(f"  {by} {'after' if released else 'while'}: went {went}")
+            if max(abs(went[0] - by[0]), abs(went[1] - by[1])) > 12:
+                raise Wrong(f"the mouse went {by}, the window {went} ({'let go already' if released else 'still held'})")
+
     def resize_window(self):
         w = self.open_settings("Content")
         x, y, r, b = w.rect
@@ -917,7 +936,7 @@ class Hands:
             self.save, self.save, self.look_at_the_menu, self.menu_by_accessibility, self.menu_from_behind, self.open_from_menu,
             self.one_monitor, self.quit_and_come_back, self.second_start, self.pick_folder, self.pick_folder,
             self.pick_image, self.pick_image, self.close_under_picker, self.openings, self.drag_window,
-            self.drag_window, self.resize_window, self.minimize, self.front_across_screens, self.drag_across, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
+            self.drag_window, self.drag_when_busy, self.resize_window, self.minimize, self.front_across_screens, self.drag_across, self.maximize, self.drop_image, self.covered, self.read_aloud, self.screens, self.screens,
             self.screens, self.screens_with_menu_open, self.spread, self.displays_sleep, self.the_clock,
             self.desktop_restarts, self.alt_tap,
         ]  # fmt: skip
