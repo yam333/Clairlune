@@ -318,7 +318,7 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
         ],
     ),
     (
-        "Sky and space",
+        "Sky and Space",
         &[
             "night_sky",
             "lunar",
