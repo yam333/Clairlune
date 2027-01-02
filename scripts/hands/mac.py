@@ -362,9 +362,10 @@ def changes(s, seconds):
 
 
 def calm():
-    """Whether macOS is asked to reduce motion."""
-    asked = ["defaults", "read", "com.apple.universalaccess", "reduceMotion"]
-    return subprocess.run(asked, capture_output=True, text=True).stdout.strip() == "1"
+    """Whether macOS is asked to reduce motion, as it tells apps."""
+    ask_it = 'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion'
+    done = subprocess.run(["osascript", "-l", "JavaScript", "-e", ask_it], capture_output=True, text=True, timeout=40)
+    return done.stdout.strip() != "false"
 
 
 def shot(path):
@@ -473,6 +474,10 @@ def start(out):
     helper = subprocess.Popen([os.environ["HANDS_HELPER"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     print("allowed", ask("trusted"))
     subprocess.run(["sudo", "systemsetup", "-setusingnetworktime", "off"], capture_output=True)
+    # Motion as on everyone's Mac: these machines come with it reduced.
+    motion = ["defaults", "write", "com.apple.universalaccess", "reduceMotion", "-bool", "false"]
+    done = subprocess.run(motion, capture_output=True, text=True)
+    print("reduced motion", calm(), done.stderr.strip())
     ask("add", 1440, 900, 2)
     time.sleep(3)
     main = primary()

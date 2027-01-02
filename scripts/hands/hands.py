@@ -334,7 +334,8 @@ class Hands:
     def watch_the_change(self):
         """The next wallpaper comes in the windows that play, letter by letter."""
         if system.calm():
-            raise Skip("the system is asked not to move things")
+            # (Every machine's start sees to that.)
+            raise Wrong("the system is asked not to move things")
         if self.settings().get("display.mode", "live") != "live":
             self.choose("Live wallpaper")
             time.sleep(4)
