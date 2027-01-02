@@ -866,10 +866,13 @@ class Hands:
 
     def screens_with_menu_open(self):
         self.menu()
-        what = system.change_screens(self.rng)
-        self.did.append(f"  {what}")
-        time.sleep(2)
-        system.close_menu()
+        try:
+            what = system.change_screens(self.rng)
+            self.did.append(f"  {what}")
+            time.sleep(2)
+        finally:
+            # (Also when the system refuses: the next click would only close it.)
+            system.close_menu()
         time.sleep(2)
         self.settle(60)
 
@@ -1005,7 +1008,10 @@ class Hands:
                 said = f"WRONG: {what}"
                 self.shots += 1
                 shot = f"{self.shots:02}-{name}"
-                print("  in front:", system.front())
+                try:
+                    print("  in front:", system.front())
+                except Exception as gone:  # noqa: BLE001 (the app may have ended)
+                    print("  in front:", gone)
                 system.shot(self.out / shot)
                 if f"{name}: {what}" not in self.problems:
                     self.problems[f"{name}: {what}"] = f"{shot}, after " + "; ".join(self.did[-9:])
