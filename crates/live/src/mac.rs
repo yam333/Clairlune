@@ -312,6 +312,24 @@ impl MacDesktop {
         self.outputs.iter().map(|o| &o.monitor)
     }
 
+    /// What plays on a screen.
+    pub fn player(&self, monitor: &Monitor) -> Option<&Player> {
+        let same = |o: &&Output| o.monitor == *monitor;
+        self.outputs.iter().find(same).map(|o| o.view.player())
+    }
+
+    /// Goes on with the next scenes in the same windows, one for each of
+    /// [`MacDesktop::monitors`] in their order and of its size.
+    pub fn change(&mut self, next: Vec<crate::Next>) {
+        let players = self.outputs.iter_mut().map(|o| o.view.player_mut());
+        crate::take_places(players.collect(), next);
+    }
+
+    /// Whether a scene is still leaving somewhere, or coming.
+    pub fn is_changing(&self) -> bool {
+        self.outputs.iter().any(|o| o.view.player().is_changing())
+    }
+
     /// Re-checks window cover on the next tick (an app activated, hid or
     /// unhid, or Spaces changed).
     pub fn note_windows_changed(&mut self) {
@@ -375,6 +393,7 @@ impl MacDesktop {
         let (mut pixels, mut count) = (0u64, 0usize);
         for o in &mut self.outputs {
             if o.covered {
+                o.view.player_mut().rest();
                 continue; // nobody sees it; resumes at the time it is then
             }
             let (p, n) = o.view.advance();

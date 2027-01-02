@@ -43,6 +43,10 @@ pub struct Gpu {
 pub struct Canvas {
     texture: wgpu::Texture,
     bind: wgpu::BindGroup,
+    /// The palette, and the colours it has now: a player's are others while
+    /// one scene gives way to the next.
+    palette: wgpu::Buffer,
+    colors: [u32; 256],
     width: u32,
     height: u32,
     /// Two upload buffers used in turn, written in place while mapped: a
@@ -51,6 +55,13 @@ pub struct Canvas {
     /// needed).
     staging: [Option<wgpu::Buffer>; 2],
     next: usize,
+}
+
+/// 0RGB colours as the shader reads them.
+fn palette_bytes(colors: &[u32; 256]) -> Vec<u8> {
+    let channels = |c: &u32| [(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255];
+    let all = colors.iter().flat_map(channels);
+    all.flat_map(u32::to_le_bytes).collect()
 }
 
 /// Joins rectangles that sit side by side on the same rows (particles in
@@ -231,12 +242,7 @@ impl Gpu {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let mut palette = Vec::with_capacity(256 * 16);
-        for c in player.colors() {
-            for v in [(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255] {
-                palette.extend_from_slice(&v.to_le_bytes());
-            }
-        }
+        let palette = palette_bytes(player.colors());
         let palette_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("live palette"),
             size: palette.len() as u64,
@@ -262,6 +268,8 @@ impl Gpu {
         let mut canvas = Canvas {
             texture,
             bind,
+            palette: palette_buf,
+            colors: *player.colors(),
             width,
             height,
             staging: [None, None],
@@ -287,6 +295,11 @@ impl Gpu {
             return;
         }
         debug_assert_eq!(player.size(), (canvas.width, canvas.height));
+        if *player.colors() != canvas.colors {
+            canvas.colors = *player.colors();
+            self.queue
+                .write_buffer(&canvas.palette, 0, &palette_bytes(&canvas.colors));
+        }
         let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;
         let spans = merge_spans(rects);
         let mut copies = Vec::with_capacity(spans.len());
@@ -525,6 +538,21 @@ mod tests {
             gpu.upload(&mut canvas, &player, &rects);
             let (full, palette) = pkg.frame(theme, true, t, Clock::Live).unwrap();
             assert_eq!(gpu.read_back(&canvas), to_rgba(&full, palette), "t {t}");
+        }
+        // The next scene, in the other theme's colours, on the same canvas.
+        let other = *pkg.themes().last().unwrap();
+        let mut next = Player::new(pkg.clone(), other, true).unwrap();
+        next.come_after(&player, crate::Leaving::Fall, 1);
+        let whole = next.advance(0);
+        gpu.upload(&mut canvas, &next, &whole);
+        for ms in [500, 1400, 1900, 3060] {
+            let rects = next.step_change(ms).unwrap();
+            gpu.upload(&mut canvas, &next, &rects);
+            let palette = clairlune_render::IndexedPalette::from_colors(
+                next.colors().map(clairlune_scene::Rgb::hex).to_vec(),
+            );
+            let want = to_rgba(next.image(), &palette);
+            assert_eq!(gpu.read_back(&canvas), want, "{ms} ms into a change");
         }
         eprintln!("drew on {}", gpu.adapter.get_info().name);
     }

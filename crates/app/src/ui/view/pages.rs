@@ -401,6 +401,14 @@ pub(crate) fn page(
                         }
                     });
             });
+            row(ui, theme, "Animated scene changes", "", |ui| {
+                toggle(
+                    ui,
+                    theme,
+                    &mut s.live.animate_changes,
+                    "Animated scene changes",
+                );
+            });
             row(ui, theme, "Pause behind full-screen apps", "", |ui| {
                 use crate::settings::CoverPause;
                 segmented(

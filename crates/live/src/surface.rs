@@ -119,6 +119,12 @@ impl SurfaceView {
         &self.player
     }
 
+    /// The player, to have it show something else of the same size (its next
+    /// [`SurfaceView::advance`] must then report all that differs).
+    pub(crate) fn player_mut(&mut self) -> &mut Player {
+        &mut self.player
+    }
+
     /// Moves the player to now and shows what changed; returns the pixels
     /// and rectangles that changed.
     pub fn advance(&mut self) -> (u64, usize) {

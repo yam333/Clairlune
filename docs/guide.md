@@ -163,9 +163,11 @@ window.
   system, or on a schedule: set times, or sunrise and sunset for your
   location); and one scene per monitor or one across all.
 - **Live:** smoothness (6 to 60 frames a second, 12 by default; higher is
-  smoother and uses more power), what to do on battery, what pauses live
-  when an app covers the screen, and on the Mac Lighter on Retina screens
-  (half the resolution: a quarter of the memory, with slightly softer text).
+  smoother and uses more power), Animated scene changes (the old landscape's
+  letters fall, scatter or blow away, and the new one types itself in), what
+  to do on battery, what pauses live when an app covers the screen, and on
+  the Mac Lighter on Retina screens (half the resolution: a quarter of the
+  memory, with slightly softer text).
 - **Clawd:** Clawd on or off.
 - **Content:** which landscapes (each tile shows that landscape, and the
   groups fold open and shut), activities and weather to pick from. Click one
@@ -282,6 +284,12 @@ note under it, which says what plays or why not. Live pauses while an app
 fills the screen, maximized, zoomed or full screen (Settings > Live > Pause
 behind full-screen apps), on battery if you asked for that, and while the
 computer is locked.
+
+**The next wallpaper comes without the animation.** Scene changes animate in
+Live, not in Still frame. They cut straight to the next scene when Settings >
+Live > Animated scene changes is off, when Windows or macOS is set to reduce
+motion (Animation effects on Windows, Reduce motion on the Mac), on battery
+with Battery saver on, and after a monitor is plugged in or unplugged.
 
 **The wallpaper changed back to Clairlune's after I set my own.** Clairlune
 changes the wallpaper every hour. Use Restore my wallpaper (Settings >

@@ -49,6 +49,7 @@ cargo install clairlune-cli   # headless renderer (Windows, macOS, and Linux, Ru
 - Deterministic seeded scenes with character activities and biome-specific weather, drawn as line art, dithered shading or engraving. The same seed and display settings produce identical pixels on every platform.
 - Light and dark colour palettes (classic, Nord, Gruvbox, Catppuccin, Solarized, Tokyo Night, Everforest, Kanagawa, Dracula, Monokai, Flexoki, phosphor, and others) and swappable character sets (ASCII, braille, blocks, box-drawing, katakana, Greek, Cyrillic, arrows, cross stitch, and others).
 - Live desktop playback that redraws only dirty tiles and pauses behind full-screen apps, on battery, or while the screen is locked.
+- Scene changes you can watch: the old landscape's letters fall, scatter or blow away, and the new one types itself in.
 - Per-monitor scenes at native resolution, or a single wide scene spanned across displays.
 - Image to ASCII studio for converting dropped or pasted images with custom character ramps, palette or photo colours, live weather, and `.txt` or PNG export.
 - Wallpaper archive, taggable library, weekly timeline scheduler, and theme switching by OS appearance, clock hours, or sunrise and sunset where you are.

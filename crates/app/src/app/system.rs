@@ -272,6 +272,8 @@ impl App {
         );
         self.live
             .set_cover_pause(self.settings.live.pause_when_covered);
+        self.live
+            .set_animate_changes(self.settings.live.animate_changes);
         self.live.set_still_monitors(self.settings.still_monitors());
         self.live.set_enabled(live);
         if let Some(t) = &self.tray {

@@ -129,6 +129,9 @@ impl MonitorSettings {
 pub struct LiveSettings {
     /// Frames per second: 6, 12, 24, 30 or 60.
     pub smoothness_fps: u32,
+    /// The next wallpaper comes before your eyes: the letters leave, and the
+    /// new ones type themselves in.
+    pub animate_changes: bool,
     /// On battery, drop to Battery saver (6 fps).
     pub battery_saver_on_battery: bool,
     /// On battery, stop animating (the frame stays).
@@ -157,6 +160,7 @@ impl Default for LiveSettings {
     fn default() -> Self {
         LiveSettings {
             smoothness_fps: 12,
+            animate_changes: true,
             battery_saver_on_battery: true,
             pause_on_battery: false,
             pause_when_covered: CoverPause::ThatMonitor,

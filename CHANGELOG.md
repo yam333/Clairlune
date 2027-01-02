@@ -8,6 +8,15 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Added
+
+- Scene changes you can watch. With Live on, the old landscape's letters fall,
+  scatter or blow away, and the new one types itself in. Clawd and the things
+  around it drop out of the old scene and into the new one.
+- Settings > Live > Animated scene changes turns this off. It also stays off
+  while Windows or macOS is set to reduce motion, and on battery with Battery
+  saver on.
+
 ## [0.40.1] - 2027-01-02
 
 ### Fixed

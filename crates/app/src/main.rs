@@ -684,6 +684,7 @@ fn main() {
         settings.live.pause_on_battery,
     );
     live.set_cover_pause(settings.live.pause_when_covered);
+    live.set_animate_changes(settings.live.animate_changes);
     live.set_still_monitors(settings.still_monitors());
     #[cfg(windows)]
     let watcher = match clairlune_platform::windows_live::SystemWatcher::new() {

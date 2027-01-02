@@ -8,6 +8,8 @@
 //! - the group stands on the ground, on screen, and keeps its place in the
 //!   other theme, as the land does;
 //! - without Clawd the land is the same;
+//! - the next scene comes after it without a jump, however it leaves, and
+//!   also when another one comes in the middle of that;
 //! - saved and loaded, it plays the same.
 //!
 //! Draws nothing on screen. Everything follows from the number, so a failure
@@ -15,7 +17,7 @@
 //! `cargo run -p clairlune-live --example soak --release -- SECONDS [NUMBER]`
 //! (with SECONDS 0 only that scene, after its recipe).
 
-use clairlune_live::Player;
+use clairlune_live::{Leaving, Player};
 use clairlune_render::clock::Clock;
 use clairlune_render::{IndexedImage, PixelRect, ScenePackage};
 use clairlune_scene::archetype::{ARCHETYPE_INFO, WEATHERS};
@@ -324,6 +326,72 @@ fn one(number: u64) -> Result<(), (String, String)> {
                 shown[k] = want;
             }
             t = later(&mut d, t, fps);
+        }
+    }
+
+    // Other scenes come after it, the last one to the end.
+    if d.chance(2) {
+        let mut shown = Player::new(pkg.clone(), theme, buddy).expect("theme");
+        shown.set_smooth(d.chance(2));
+        shown.advance(later(&mut d, hero, fps));
+        let screen = |p: &Player| -> Vec<u32> {
+            let colors = p.colors();
+            let all = p.image().pixels.iter();
+            all.map(|&i| colors[usize::from(i)]).collect()
+        };
+        let comes = d.between(1, 3);
+        for n in 1..=comes {
+            let leaving = *d.pick(&[
+                Leaving::Fall,
+                Leaving::Scatter,
+                Leaving::Blow,
+                Leaving::Stay,
+            ]);
+            let (mut other, _, _) = scene(&mut d);
+            other.aspect = r.aspect;
+            let other = match ScenePackage::capture(&other, w, h) {
+                Ok(p) => Arc::new(p),
+                Err(e) => return fail("no scene", e.to_string()),
+            };
+            let theme = *d.pick(&other.themes());
+            let mut new = Player::new(other.clone(), theme, buddy).expect("theme");
+            new.set_smooth(d.chance(2));
+            new.advance(other.hero_ms(theme).expect("theme"));
+            let (before, still) = (screen(&shown), screen(&new));
+            new.come_after(&shown, leaving, d.next());
+            let at = format!(
+                "{leaving:?} to {} {theme:?}, {n} of {comes}",
+                other.recipe.seed
+            );
+            if screen(&new) != before {
+                return fail("a change begins with a jump", at);
+            }
+            let (mut last, mut ms) = (before, 0);
+            let end = Player::change_ms(leaving);
+            let until = if n == comes { end } else { d.below(end) };
+            loop {
+                let rects = new.step_change(ms).expect("changing");
+                let now = screen(&new);
+                let differs = last.iter().zip(&now).enumerate().find(|(i, (a, b))| {
+                    let (x, y) = (*i as u32 % w, *i as u32 / w);
+                    a != b && !rects.iter().any(|r| r.contains(x, y))
+                });
+                if let Some((i, _)) = differs {
+                    return fail(
+                        "a change leaves a spot",
+                        format!("{at}: pixel {i} at {ms} ms"),
+                    );
+                }
+                last = now;
+                if ms >= until {
+                    break;
+                }
+                ms = (ms + 1 + d.below(400)).min(until);
+            }
+            if n == comes && last != still {
+                return fail("a change doesn't end as the next scene", at);
+            }
+            shown = new;
         }
     }
 

@@ -391,6 +391,11 @@ impl ScenePackage {
         self.theme(theme).map(|t| &t.palette)
     }
 
+    /// The baked background in a theme: the land, without what moves over it.
+    pub fn background(&self, theme: Theme) -> Option<&IndexedImage> {
+        self.theme(theme).map(|t| &t.background)
+    }
+
     /// The scene graph in a theme (layout, emitters, loop length).
     pub fn graph(&self, theme: Theme) -> Option<&SceneGraph> {
         self.theme(theme).map(|t| &t.graph)

@@ -407,6 +407,24 @@ impl Desktop {
         self.outputs.iter().map(|o| &o.monitor)
     }
 
+    /// What plays on a monitor.
+    pub fn player(&self, monitor: &Monitor) -> Option<&Player> {
+        let same = |o: &&Output| o.monitor == *monitor;
+        self.outputs.iter().find(same).map(|o| &o.player)
+    }
+
+    /// Goes on with the next scenes in the same windows, one for each of
+    /// [`Desktop::monitors`] in their order and of its size.
+    pub fn change(&mut self, next: Vec<crate::Next>) {
+        let players = self.outputs.iter_mut().map(|o| &mut o.player);
+        crate::take_places(players.collect(), next);
+    }
+
+    /// Whether a scene is still leaving somewhere, or coming.
+    pub fn is_changing(&self) -> bool {
+        self.outputs.iter().any(|o| o.player.is_changing())
+    }
+
     /// Draws the current time on every monitor.
     pub fn tick(&mut self) -> Result<FrameStats, String> {
         let started = Instant::now();
@@ -439,6 +457,7 @@ impl Desktop {
         let paused = self.outputs.iter().filter(|o| o.covered).count();
         for o in &mut self.outputs {
             if o.covered || self.away {
+                o.player.rest();
                 continue; // nobody sees it; resumes at the time it is then
             }
             let t = o.player.now_ms();

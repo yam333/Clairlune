@@ -361,6 +361,12 @@ def changes(s, seconds):
     return False
 
 
+def calm():
+    """Whether macOS is asked to reduce motion."""
+    asked = ["defaults", "read", "com.apple.universalaccess", "reduceMotion"]
+    return subprocess.run(asked, capture_output=True, text=True).stdout.strip() == "1"
+
+
 def shot(path):
     n = len(screens())
     subprocess.run(["screencapture", "-x", *(f"{path}-{i + 1}.png" for i in range(n))], capture_output=True, timeout=60)

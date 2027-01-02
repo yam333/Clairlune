@@ -48,6 +48,7 @@ impl UiTest {
         let mut steps = Vec::new();
         let cycles = [
             (Theme::Dark, Section::Rotation, "settings-dark-rotation.png"),
+            (Theme::Dark, Section::Live, "settings-dark-live.png"),
             (Theme::Light, Section::About, "settings-light-about.png"),
             (Theme::Dark, Section::Export, "settings-dark-export.png"),
             (Theme::Dark, Section::Content, "settings-dark-content.png"),
@@ -58,88 +59,88 @@ impl UiTest {
             steps.push((ms(t0 + 700), UiStep::Screenshot(shot)));
             steps.push((ms(t0 + 1200), UiStep::Close));
         }
-        steps.push((ms(6300), UiStep::OpenLibrary));
-        steps.push((ms(7100), UiStep::Screenshot("library.png")));
-        steps.push((ms(7600), UiStep::CloseLibrary));
+        steps.push((ms(7800), UiStep::OpenLibrary));
+        steps.push((ms(8600), UiStep::Screenshot("library.png")));
+        steps.push((ms(9100), UiStep::CloseLibrary));
         let timelines = [
             (Theme::Dark, 0, usize::MAX, "timeline-dark.png"),
             (Theme::Light, 0, 4, "timeline-light.png"),
         ];
         for (i, (theme, day, index, shot)) in timelines.into_iter().enumerate() {
-            let t0 = 8100 + 1700 * i as u64;
+            let t0 = 9600 + 1700 * i as u64;
             steps.push((ms(t0), UiStep::OpenTimeline(theme, day, index)));
             steps.push((ms(t0 + 900), UiStep::Screenshot(shot)));
             steps.push((ms(t0 + 1400), UiStep::CloseTimeline));
         }
-        steps.push((ms(11600), UiStep::OpenArchive));
-        steps.push((ms(12400), UiStep::Screenshot("archive.png")));
-        steps.push((ms(12900), UiStep::CloseArchive));
+        steps.push((ms(13100), UiStep::OpenArchive));
+        steps.push((ms(13900), UiStep::Screenshot("archive.png")));
+        steps.push((ms(14400), UiStep::CloseArchive));
         // The theme schedule, following the sun (seeded in settings.toml).
-        steps.push((ms(13400), UiStep::Open(Theme::Light, Section::Display)));
-        steps.push((ms(14100), UiStep::Screenshot("settings-light-theme.png")));
-        steps.push((ms(14600), UiStep::Close));
+        steps.push((ms(14900), UiStep::Open(Theme::Light, Section::Display)));
+        steps.push((ms(15600), UiStep::Screenshot("settings-light-theme.png")));
+        steps.push((ms(16100), UiStep::Close));
         // General (start at login, the tray icon, quit), then the first
         // run's question.
-        steps.push((ms(15100), UiStep::Open(Theme::Dark, Section::General)));
-        steps.push((ms(15800), UiStep::Screenshot("settings-dark-general.png")));
-        steps.push((ms(16300), UiStep::Close));
-        steps.push((ms(16800), UiStep::OpenAsking(Theme::Light)));
-        steps.push((ms(17600), UiStep::Screenshot("first-run-question.png")));
-        steps.push((ms(18100), UiStep::Close));
-        steps.push((ms(18400), UiStep::Tray(false)));
-        steps.push((ms(18700), UiStep::Tray(true)));
+        steps.push((ms(16600), UiStep::Open(Theme::Dark, Section::General)));
+        steps.push((ms(17300), UiStep::Screenshot("settings-dark-general.png")));
+        steps.push((ms(17800), UiStep::Close));
+        steps.push((ms(18300), UiStep::OpenAsking(Theme::Light)));
+        steps.push((ms(19100), UiStep::Screenshot("first-run-question.png")));
+        steps.push((ms(19600), UiStep::Close));
+        steps.push((ms(19900), UiStep::Tray(false)));
+        steps.push((ms(20200), UiStep::Tray(true)));
         // Each monitor's own settings (two monitors, made up for the test).
-        steps.push((ms(19000), UiStep::Open(Theme::Dark, Section::Display)));
-        steps.push((ms(19300), UiStep::Page(None, false, false, 300.0)));
-        steps.push((ms(19800), UiStep::Screenshot("settings-dark-display.png")));
-        steps.push((ms(20300), UiStep::Close));
+        steps.push((ms(20500), UiStep::Open(Theme::Dark, Section::Display)));
+        steps.push((ms(20800), UiStep::Page(None, false, false, 300.0)));
+        steps.push((ms(21300), UiStep::Screenshot("settings-dark-display.png")));
+        steps.push((ms(21800), UiStep::Close));
         // A monitor with its own choices, and the problem report.
-        steps.push((ms(20600), UiStep::Open(Theme::Light, Section::Content)));
+        steps.push((ms(22100), UiStep::Open(Theme::Light, Section::Content)));
         steps.push((
-            ms(20900),
+            ms(22400),
             UiStep::Page(Some("ui-test-2"), false, false, 0.0),
         ));
         steps.push((
-            ms(21400),
+            ms(22900),
             UiStep::Screenshot("settings-light-content-monitor.png"),
         ));
-        steps.push((ms(21900), UiStep::Close));
-        steps.push((ms(22200), UiStep::Open(Theme::Dark, Section::General)));
-        steps.push((ms(22500), UiStep::Page(None, true, false, 420.0)));
-        steps.push((ms(23000), UiStep::Screenshot("settings-dark-report.png")));
-        steps.push((ms(23500), UiStep::Close));
-        steps.push((ms(23800), UiStep::Open(Theme::Light, Section::General)));
-        steps.push((ms(24100), UiStep::Page(None, false, true, 380.0)));
-        steps.push((ms(24600), UiStep::Screenshot("settings-light-remove.png")));
-        steps.push((ms(25100), UiStep::Close));
+        steps.push((ms(23400), UiStep::Close));
+        steps.push((ms(23700), UiStep::Open(Theme::Dark, Section::General)));
+        steps.push((ms(24000), UiStep::Page(None, true, false, 420.0)));
+        steps.push((ms(24500), UiStep::Screenshot("settings-dark-report.png")));
+        steps.push((ms(25000), UiStep::Close));
+        steps.push((ms(25300), UiStep::Open(Theme::Light, Section::General)));
+        steps.push((ms(25600), UiStep::Page(None, false, true, 380.0)));
+        steps.push((ms(26100), UiStep::Screenshot("settings-light-remove.png")));
+        steps.push((ms(26600), UiStep::Close));
         // Spread across: the monitors' arrangement.
-        steps.push((ms(25400), UiStep::Span(true)));
-        steps.push((ms(25600), UiStep::Open(Theme::Dark, Section::Display)));
-        steps.push((ms(25900), UiStep::Page(None, false, false, 320.0)));
+        steps.push((ms(26900), UiStep::Span(true)));
+        steps.push((ms(27100), UiStep::Open(Theme::Dark, Section::Display)));
+        steps.push((ms(27400), UiStep::Page(None, false, false, 320.0)));
         steps.push((
-            ms(26400),
+            ms(27900),
             UiStep::Screenshot("settings-dark-arrangement.png"),
         ));
-        steps.push((ms(26800), UiStep::Close));
-        steps.push((ms(27000), UiStep::Span(false)));
+        steps.push((ms(28300), UiStep::Close));
+        steps.push((ms(28500), UiStep::Span(false)));
         // Content's palettes and letters, near the foot of the page.
-        steps.push((ms(27300), UiStep::Open(Theme::Dark, Section::Content)));
-        steps.push((ms(27400), UiStep::OpenGroups(false, true)));
-        steps.push((ms(27600), UiStep::Page(None, false, false, 9000.0)));
-        steps.push((ms(28300), UiStep::Screenshot("settings-dark-colours.png")));
-        steps.push((ms(28800), UiStep::Close));
+        steps.push((ms(28800), UiStep::Open(Theme::Dark, Section::Content)));
+        steps.push((ms(28900), UiStep::OpenGroups(false, true)));
+        steps.push((ms(29100), UiStep::Page(None, false, false, 9000.0)));
+        steps.push((ms(29800), UiStep::Screenshot("settings-dark-colours.png")));
+        steps.push((ms(30300), UiStep::Close));
         // And its landscape groups, all open.
-        steps.push((ms(29100), UiStep::Open(Theme::Light, Section::Content)));
-        steps.push((ms(29300), UiStep::OpenGroups(true, false)));
-        steps.push((ms(31500), UiStep::Screenshot("settings-light-groups.png")));
-        steps.push((ms(31800), UiStep::Close));
+        steps.push((ms(30600), UiStep::Open(Theme::Light, Section::Content)));
+        steps.push((ms(30800), UiStep::OpenGroups(true, false)));
+        steps.push((ms(33000), UiStep::Screenshot("settings-light-groups.png")));
+        steps.push((ms(33300), UiStep::Close));
         // Everything folded.
-        steps.push((ms(32100), UiStep::Open(Theme::Dark, Section::Content)));
-        steps.push((ms(32300), UiStep::OpenGroups(false, false)));
-        steps.push((ms(32400), UiStep::Page(None, false, false, 9000.0)));
-        steps.push((ms(33100), UiStep::Screenshot("settings-dark-folded.png")));
-        steps.push((ms(33400), UiStep::Close));
-        steps.push((ms(33700), UiStep::Exit));
+        steps.push((ms(33600), UiStep::Open(Theme::Dark, Section::Content)));
+        steps.push((ms(33800), UiStep::OpenGroups(false, false)));
+        steps.push((ms(33900), UiStep::Page(None, false, false, 9000.0)));
+        steps.push((ms(34600), UiStep::Screenshot("settings-dark-folded.png")));
+        steps.push((ms(34900), UiStep::Close));
+        steps.push((ms(35200), UiStep::Exit));
         UiTest {
             out,
             steps,

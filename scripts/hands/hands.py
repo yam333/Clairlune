@@ -331,6 +331,33 @@ class Hands:
             time.sleep(4)
             self.moving(now == "live")
 
+    def watch_the_change(self):
+        """The next wallpaper comes in the windows that play, letter by letter."""
+        if system.calm():
+            raise Skip("the system is asked not to move things")
+        if self.settings().get("display.mode", "live") != "live":
+            self.choose("Live wallpaper")
+            time.sleep(4)
+        self.ready()
+        self.close_windows()
+        system.bare_desktop()
+        self.log()
+        seen = []
+
+        def logged(what):
+            seen.extend(self.log())
+            return any(what in l for l in seen)
+
+        self.choose("New wallpaper")
+        wait("the next scene coming", lambda: logged("the next scene comes"), 40, 0.05)
+        if self.count["watch_the_change"] == 1:
+            for i in range(5):
+                system.shot(self.out / f"change-{i + 1}")
+        time.sleep(4)
+        if logged("live wallpaper started") or logged("live frame failed"):
+            raise Wrong("the next scene came, but live started over")
+        self.moving(True)
+
     def moving(self, want):
         """Whether the wallpaper moves, on every screen, with nothing in front."""
         self.close_windows()
@@ -938,7 +965,7 @@ class Hands:
 
     def run(self, seconds, share=(1, 1), only=None):
         deck = [
-            self.new_wallpaper, self.previous_wallpaper, self.pause_and_resume, self.theme, self.live,
+            self.new_wallpaper, self.previous_wallpaper, self.pause_and_resume, self.theme, self.live, self.watch_the_change,
             self.save, self.save, self.look_at_the_menu, self.menu_by_accessibility, self.menu_from_behind, self.open_from_menu,
             self.one_monitor, self.quit_and_come_back, self.second_start, self.pick_folder, self.pick_folder,
             self.pick_image, self.pick_image, self.close_under_picker, self.openings, self.drag_window,

@@ -767,6 +767,13 @@ def region(s):
     return (int(s.x + s.w * left), int(s.y), int(s.x + s.w), int(s.y + s.h * 0.88))
 
 
+def calm():
+    """Whether Windows is asked to show no animations."""
+    on = C.c_int(1)
+    u.SystemParametersInfoW(0x1042, 0, C.byref(on), 0)
+    return not on.value
+
+
 def changes(s, seconds):
     first = ImageGrab.grab(region(s), all_screens=True).tobytes()
     end = time.monotonic() + seconds
@@ -881,6 +888,8 @@ def start(out):
             u.PostMessageW(W.HWND(h), 0x10, 0, 0)
     # As on everyone's PC, not whoever asks for the front gets it.
     u.SystemParametersInfoW(0x2001, 0, C.c_void_p(200000), 2)
+    # And its animations, which servers go without.
+    u.SystemParametersInfoW(0x1043, 0, C.c_void_p(1), 2)
     bare_desktop()
     shot(out / "00-desktop")
     print("outputs", devices())

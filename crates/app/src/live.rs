@@ -14,6 +14,10 @@ type Host = clairlune_live::desktop::Desktop;
 #[cfg(target_os = "macos")]
 type Host = clairlune_live::mac::MacDesktop;
 
+/// The frame rate while one wallpaper gives way to the next: what falls or
+/// flies needs more than a scene that plays calmly.
+const CHANGE_FPS: u32 = 30;
+
 /// How often to check that the desktop layer is still there (Explorer
 /// restarts take it, and the windows in it, away).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -53,6 +57,9 @@ pub struct Live {
     fps: u32,
     /// What a maximized or full-screen app pauses.
     cover_pause: crate::settings::CoverPause,
+    /// Whether the next wallpaper comes in front of everyone's eyes: the old
+    /// letters leave and the new ones are typed.
+    animate_changes: bool,
     /// On battery: drop to 6 fps, or stop animating.
     battery_saver: bool,
     battery_pause: bool,
@@ -68,6 +75,10 @@ pub struct Live {
     /// menu bar's colours from it ([`MENU_BAR_SETTLE`]).
     #[cfg(target_os = "macos")]
     start_at: Option<Instant>,
+    /// The theme changed with the scene: once that has come, Live stops for
+    /// so long too.
+    #[cfg(target_os = "macos")]
+    settle_next: bool,
     next: Option<Instant>,
     checked: Option<Instant>,
     /// For Settings: what plays, or why live isn't available.
@@ -96,6 +107,7 @@ impl Live {
             enabled,
             fps: fps.clamp(1, 60),
             cover_pause: crate::settings::CoverPause::default(),
+            animate_changes: true,
             battery_saver: true,
             battery_pause: false,
             on_battery: false,
@@ -106,6 +118,8 @@ impl Live {
             menu_bars: Default::default(),
             #[cfg(target_os = "macos")]
             start_at: None,
+            #[cfg(target_os = "macos")]
+            settle_next: false,
             next: None,
             checked: None,
             status: None,
@@ -202,6 +216,14 @@ impl Live {
                 })
                 .collect(),
         );
+        let changed = self.change();
+        #[cfg(target_os = "macos")]
+        {
+            self.settle_next = changed && (new_theme || self.settle_next);
+        }
+        if changed {
+            return;
+        }
         #[cfg(target_os = "macos")]
         if new_theme && self.enabled && !self.scenes.is_empty() {
             self.stop();
@@ -209,6 +231,82 @@ impl Live {
             return;
         }
         self.restart();
+    }
+
+    /// Whether wallpapers come and go in front of everyone's eyes.
+    pub fn set_animate_changes(&mut self, on: bool) {
+        self.animate_changes = on;
+    }
+
+    /// Goes on with the scenes to show in the windows that play now, each
+    /// after the one before it, leaving alone those that play already. False
+    /// when that isn't possible or wanted: then they start over.
+    fn change(&mut self) -> bool {
+        use clairlune_live::{Leaving, Next};
+        let calm = !self.animate_changes
+            || clairlune_platform::reduce_motion()
+            || (self.on_battery && (self.battery_saver || self.battery_pause));
+        let Some(desktop) = self.desktop.as_ref().filter(|_| self.enabled && !calm) else {
+            return false;
+        };
+        #[cfg(windows)]
+        if !desktop.healthy() {
+            return false;
+        }
+        let scenes: Vec<&LiveScene> = self.playing().collect();
+        if !desktop.monitors().eq(scenes.iter().map(|s| &s.monitor)) {
+            return false;
+        }
+        let Some(now) = scenes
+            .iter()
+            .map(|s| desktop.player(&s.monitor))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
+        let same: Vec<bool> = now
+            .iter()
+            .zip(&scenes)
+            .map(|(p, s)| p.plays(&s.package, s.theme, s.buddy, s.view))
+            .collect();
+        // One scene across several screens plays as one.
+        let one = scenes.iter().any(|s| s.view.is_some()) && same.contains(&false);
+        let wanted = scenes.iter().zip(&same).filter(|(_, same)| one || !**same);
+        let Some(players) = players(wanted.map(|(s, _)| *s)) else {
+            return false;
+        };
+        // All of them leave the same way.
+        let leaving = scenes.iter().zip(&now).zip(&same).find(|(_, same)| !**same);
+        let leaving = leaving.map_or(Leaving::Stay, |((s, p), _)| {
+            if p.shows_the_scene_of(&s.package) {
+                Leaving::Stay
+            } else {
+                Leaving::of(s.package.recipe.seed)
+            }
+        });
+        let mut players = players.into_iter();
+        let mut next = Vec::new();
+        for (old, same) in now.iter().zip(&same) {
+            if *same && !one {
+                next.push(Next::Same);
+                continue;
+            }
+            match players.next() {
+                Some((_, p)) if p.size() == old.size() => {
+                    next.push(Next::Scene(Box::new(p), leaving));
+                }
+                _ => return false,
+            }
+        }
+        let Some(desktop) = self.desktop.as_mut() else {
+            return false;
+        };
+        desktop.change(next);
+        let most = desktop.max_fps();
+        tracing::info!(target: "clairlune", ?leaving, kept = same.iter().filter(|s| **s).count(), "live: the next scene comes");
+        self.status = Some(playing_status(self.playing().count(), self.fps, most));
+        self.next = Some(Instant::now());
+        true
     }
 
     /// Live or Still frame, from the setting.
@@ -293,13 +391,18 @@ impl Live {
     }
 
     fn frame(&self) -> Duration {
-        Duration::from_secs_f64(1.0 / f64::from(self.effective_fps()))
+        let mut fps = self.effective_fps();
+        if let Some(d) = self.desktop.as_ref().filter(|d| d.is_changing()) {
+            fps = fps.max(CHANGE_FPS.min(d.max_fps()));
+        }
+        Duration::from_secs_f64(1.0 / f64::from(fps))
     }
 
     fn restart(&mut self) {
         #[cfg(target_os = "macos")]
         {
             self.start_at = None;
+            self.settle_next = false;
         }
         self.stop();
         if !self.enabled || self.scenes.is_empty() {
@@ -310,29 +413,11 @@ impl Live {
     }
 
     fn start(&mut self) {
-        use clairlune_live::Player;
         if self.playing().next().is_none() {
             self.status = Some("Every monitor shows the still frame (Settings, Display).".into());
             return;
         }
-        let players = (|| {
-            let mut list: Vec<(clairlune_platform::Monitor, Player)> = Vec::new();
-            for s in self.playing() {
-                let player = match s.view {
-                    Some(v) => match list
-                        .iter()
-                        .find(|(_, p)| p.shares_scene(&s.package, s.theme, s.buddy))
-                    {
-                        Some((_, first)) => first.with_view(v),
-                        None => Player::new_view(s.package.clone(), s.theme, s.buddy, v),
-                    },
-                    None => Player::new(s.package.clone(), s.theme, s.buddy),
-                }?;
-                list.push((s.monitor.clone(), player));
-            }
-            Some(list)
-        })();
-        let Some(players) = players else {
+        let Some(players) = players(self.playing()) else {
             self.status = Some("Live isn't available: a scene lacks its theme.".into());
             return;
         };
@@ -389,6 +474,11 @@ impl Live {
         {
             if clairlune_platform::macos::screens_asleep() {
                 return None;
+            }
+            if self.settle_next && !self.desktop.as_ref().is_some_and(|d| d.is_changing()) {
+                self.settle_next = false;
+                self.stop();
+                self.start_at = Some(now + MENU_BAR_SETTLE);
             }
             if self.start_at.is_some_and(|t| now >= t) {
                 self.restart();
@@ -478,6 +568,28 @@ impl Live {
             self.next
         }
     }
+}
+
+/// A player for each of the scenes. `None` if one lacks its theme.
+fn players<'a>(
+    scenes: impl Iterator<Item = &'a LiveScene>,
+) -> Option<Vec<(clairlune_platform::Monitor, clairlune_live::Player)>> {
+    use clairlune_live::Player;
+    let mut list: Vec<(clairlune_platform::Monitor, Player)> = Vec::new();
+    for s in scenes {
+        let player = match s.view {
+            Some(v) => match list
+                .iter()
+                .find(|(_, p)| p.shares_scene(&s.package, s.theme, s.buddy))
+            {
+                Some((_, first)) => first.with_view(v),
+                None => Player::new_view(s.package.clone(), s.theme, s.buddy, v),
+            },
+            None => Player::new(s.package.clone(), s.theme, s.buddy),
+        }?;
+        list.push((s.monitor.clone(), player));
+    }
+    Some(list)
 }
 
 /// When the frame after one due at `due` and drawn from `began` to `done` is.

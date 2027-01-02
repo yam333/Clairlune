@@ -9,12 +9,14 @@
 //! the particles sit at their own sub-cell positions ([`Player::set_smooth`])
 //! instead of the cell grid.
 
+use change::{Cells, Change, Picture};
 use clairlune_render::clock::Clock;
 use clairlune_render::{IncrementalFrame, IndexedImage, PixelRect, ScenePackage};
 use clairlune_scene::Theme;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod change;
 pub mod cover;
 #[cfg(windows)]
 pub mod d3d11;
@@ -28,6 +30,17 @@ pub mod mac;
 pub mod menu_bar;
 #[cfg(target_os = "macos")]
 pub mod surface;
+
+pub use change::Leaving;
+
+/// What a screen that plays shows from now on ([`Player`]s change in place,
+/// in the windows they have).
+pub enum Next {
+    /// The scene it plays.
+    Same,
+    /// This one, once the old one has left that way.
+    Scene(Box<Player>, Leaving),
+}
 
 /// What a maximized or full-screen app pauses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -105,6 +118,10 @@ pub struct Player {
     /// The part of the frame this player shows (one monitor of a scene
     /// spread over several); the whole frame otherwise.
     view: PixelRect,
+    /// The scene before this one still leaves, since then.
+    change: Option<(Box<Change>, Instant)>,
+    /// The next frame differs all over: a change begins or is over.
+    all_new: bool,
 }
 
 impl Player {
@@ -132,6 +149,8 @@ impl Player {
             started: Instant::now(),
             clock: Clock::Live,
             view,
+            change: None,
+            all_new: false,
         })
     }
 
@@ -201,6 +220,8 @@ impl Player {
             started: Instant::now(),
             clock: Clock::Live,
             view,
+            change: None,
+            all_new: false,
         })
     }
 
@@ -216,6 +237,122 @@ impl Player {
     /// off.
     pub fn set_smooth(&mut self, on: bool) {
         self.clock = if on { Clock::Smooth } else { Clock::Live };
+    }
+
+    /// Whether this player already plays that: the same scene, the same way.
+    /// (A picture made into text is known by its pixels only.)
+    pub fn plays(
+        &self,
+        pkg: &Arc<ScenePackage>,
+        theme: Theme,
+        buddy: bool,
+        view: Option<PixelRect>,
+    ) -> bool {
+        self.shows_the_scene_of(pkg)
+            && (self.theme, self.buddy) == (theme, buddy)
+            && self.view
+                == view.unwrap_or(PixelRect {
+                    x: 0,
+                    y: 0,
+                    w: pkg.width,
+                    h: pkg.height,
+                })
+    }
+
+    /// Whether `pkg` is the scene this player plays, in any theme.
+    pub fn shows_the_scene_of(&self, pkg: &Arc<ScenePackage>) -> bool {
+        Arc::ptr_eq(&self.pkg, pkg)
+            || (!is_photo(pkg)
+                && self.pkg.recipe == pkg.recipe
+                && (self.pkg.width, self.pkg.height) == (pkg.width, pkg.height))
+    }
+
+    /// Makes this player come after `old` on the same screen: from
+    /// [`Player::begin_change`] on it shows the old scene leave and its own
+    /// being typed, and then plays. The sizes must be the same.
+    pub fn come_after(&mut self, old: &Player, leaving: Leaving, seed: u64) {
+        self.change = None;
+        if self.size() != old.size() {
+            self.all_new = true;
+            return;
+        }
+        self.advance_scene(self.t0);
+        let (from, to) = (old.picture(), self.picture());
+        let bare = self.pkg.background(self.theme);
+        let (view, width) = (self.view, self.pkg.width);
+        let bare = |x: u32, y: u32| {
+            bare.map_or(0, |b| {
+                b.pixels[((view.y + y) * width + view.x + x) as usize]
+            })
+        };
+        let change = Change::new(&from, &to, bare, leaving, seed);
+        self.begin(Box::new(change), leaving, Instant::now());
+    }
+
+    /// The change begins now (every screen's at the same time, once all are
+    /// ready).
+    pub fn begin_change(&mut self, now: Instant, leaving: Leaving) {
+        if let Some((change, _)) = self.change.take() {
+            self.begin(change, leaving, now);
+        }
+    }
+
+    fn begin(&mut self, change: Box<Change>, leaving: Leaving, now: Instant) {
+        // The scene holds still until the change is over.
+        self.started = now + Duration::from_millis(Change::ms(leaving));
+        self.change = Some((change, now));
+        self.all_new = true;
+    }
+
+    /// Whether the scene before this one is still leaving, or this one
+    /// coming.
+    pub fn is_changing(&self) -> bool {
+        self.change.is_some() && Instant::now() < self.started
+    }
+
+    /// The change as it is `ms` after its start, whatever the time; the
+    /// rectangles that changed. `None` without one (tests, pictures of it).
+    #[doc(hidden)]
+    pub fn step_change(&mut self, ms: u64) -> Option<Vec<PixelRect>> {
+        self.change.as_mut().map(|(change, _)| change.step(ms))
+    }
+
+    /// How long a change takes, in milliseconds.
+    pub fn change_ms(leaving: Leaving) -> u64 {
+        Change::ms(leaving)
+    }
+
+    /// Lets go of a change that's over, also where nobody saw it end.
+    pub fn rest(&mut self) {
+        if self.change.is_some() && !self.is_changing() {
+            self.change = None;
+            self.all_new = true;
+        }
+    }
+
+    /// What's on screen, for a change to start from.
+    fn picture(&self) -> Picture {
+        if let Some((change, _)) = &self.change {
+            return change.picture();
+        }
+        let (w, h) = self.size();
+        let cells = match self.pkg.graph(self.theme).map(|g| &g.grid) {
+            Some(g) => Cells::over(
+                w,
+                h,
+                g.origin_x as i32 - self.view.x as i32,
+                g.origin_y as i32 - self.view.y as i32,
+                g.cell_w,
+                g.cell_h,
+            ),
+            None => Cells::over(w, h, 0, 0, 8, 16),
+        };
+        Picture {
+            image: self.image().clone(),
+            colors: self.colors,
+            parts: change::parts(is_photo(&self.pkg)),
+            cells,
+        }
     }
 
     /// Another player of the same scene at the same moment, showing `view`
@@ -248,6 +385,9 @@ impl Player {
 
     /// The player's current frame (its view) as palette indices.
     pub fn image(&self) -> &IndexedImage {
+        if let Some((change, _)) = &self.change {
+            return change.image();
+        }
         match &self.source {
             FrameSource::Direct(frame) => frame.image(),
             FrameSource::Shared { own, .. } => own,
@@ -264,7 +404,10 @@ impl Player {
 
     /// The palette as 0RGB, by index.
     pub fn colors(&self) -> &[u32; 256] {
-        &self.colors
+        match &self.change {
+            Some((change, _)) => change.colors(),
+            None => &self.colors,
+        }
     }
 
     /// Scene time now: the hero time plus the time since playback started.
@@ -274,8 +417,21 @@ impl Player {
     }
 
     /// Moves to `t_ms`; returns the rectangles that changed, in the view's
-    /// coordinates (changes outside the view are left out).
+    /// coordinates (changes outside the view are left out). While the scene
+    /// before this one leaves, moves that on instead.
     pub fn advance(&mut self, t_ms: u64) -> Vec<PixelRect> {
+        self.rest();
+        let rects = match &mut self.change {
+            Some((change, since)) => change.step(since.elapsed().as_millis() as u64),
+            None => self.advance_scene(t_ms),
+        };
+        if std::mem::take(&mut self.all_new) {
+            return vec![whole_rect(self.view)];
+        }
+        rects
+    }
+
+    fn advance_scene(&mut self, t_ms: u64) -> Vec<PixelRect> {
         let v = self.view;
         match &mut self.source {
             FrameSource::Direct(frame) => self
@@ -364,12 +520,13 @@ impl Player {
     pub fn write(&self, buf: &mut [u32], rects: &[PixelRect]) {
         let w = self.view.w as usize;
         debug_assert_eq!(buf.len(), w * self.view.h as usize);
+        let colors = self.colors();
         for r in rects {
             for y in r.y..r.y + r.h {
                 let a = y as usize * w + r.x as usize;
                 let row = self.index_row(r.x, y, r.w);
                 for (out, &i) in buf[a..a + r.w as usize].iter_mut().zip(row) {
-                    *out = self.colors[usize::from(i)];
+                    *out = colors[usize::from(i)];
                 }
             }
         }
@@ -379,11 +536,12 @@ impl Player {
     /// pixels, row by row.
     pub fn rect_pixels(&self, r: &PixelRect, out: &mut Vec<u32>) {
         out.clear();
+        let colors = self.colors();
         for y in r.y..r.y + r.h {
             out.extend(
                 self.index_row(r.x, y, r.w)
                     .iter()
-                    .map(|&i| self.colors[usize::from(i)]),
+                    .map(|&i| colors[usize::from(i)]),
             );
         }
     }
@@ -403,6 +561,31 @@ impl Player {
 /// The highest frame rate for a journey: its land moves, so every frame is
 /// the whole screen, and Very smooth already scrolls evenly.
 pub const JOURNEY_MAX_FPS: u32 = 30;
+
+/// A picture made into text, not a scene.
+fn is_photo(pkg: &ScenePackage) -> bool {
+    pkg.recipe.archetype == clairlune_render::img2ascii::PHOTO_ARCHETYPE
+}
+
+/// Puts the next scenes in the players' place, each after the one before it,
+/// and begins every change at once.
+#[cfg(any(windows, target_os = "macos"))]
+fn take_places(players: Vec<&mut Player>, next: Vec<Next>) {
+    let mut begun = Vec::new();
+    for (i, (player, next)) in players.into_iter().zip(next).enumerate() {
+        if let Next::Scene(mut new, leaving) = next {
+            new.clock = player.clock;
+            let seed = new.pkg.recipe.seed.wrapping_add(i as u64);
+            new.come_after(player, leaving, seed);
+            *player = *new;
+            begun.push((player, leaving));
+        }
+    }
+    let now = Instant::now();
+    for (player, leaving) in begun {
+        player.begin_change(now, leaving);
+    }
+}
 
 fn palette_colors(pkg: &ScenePackage, theme: Theme) -> Option<[u32; 256]> {
     let mut colors = [0u32; 256];
@@ -605,5 +788,143 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn on_screen(p: &Player) -> Vec<u32> {
+        let (w, h) = p.size();
+        let mut buf = vec![0u32; (w * h) as usize];
+        p.write_all(&mut buf);
+        buf
+    }
+
+    const WAYS: [Leaving; 4] = [
+        Leaving::Fall,
+        Leaving::Scatter,
+        Leaving::Blow,
+        Leaving::Stay,
+    ];
+
+    fn playing(seed: u64, activity: &str, theme: Theme, view: Option<PixelRect>) -> Player {
+        let (w, h) = (480, 270);
+        let ctx = ContentContext {
+            enabled_activities: vec![activity.into()],
+            theme: Some(theme),
+            ..ContentContext::default()
+        };
+        let r = compose(seed, Aspect::from_size(w, h), &ctx);
+        let pkg = Arc::new(ScenePackage::capture(&r, w, h).unwrap());
+        let mut p = match view {
+            Some(v) => Player::new_view(pkg, theme, true, v).unwrap(),
+            None => Player::new(pkg, theme, true).unwrap(),
+        };
+        p.advance(p.t0 + seed * 977);
+        p
+    }
+
+    /// Steps a change to its end, as a presenter that copies only what's
+    /// reported, which must have the whole frame each time.
+    fn watch(p: &mut Player, buf: &mut [u32], leaving: Leaving, every: u64) {
+        for ms in (0..=Player::change_ms(leaving)).step_by(every as usize) {
+            let rects = p.step_change(ms).unwrap();
+            p.write(buf, &rects);
+            assert!(*buf == *on_screen(p), "{leaving:?} at {ms} ms");
+        }
+        let rects = p.step_change(Player::change_ms(leaving)).unwrap();
+        p.write(buf, &rects);
+    }
+
+    /// From the old picture exactly to the new scene's still exactly, in any
+    /// pair of themes, on a whole screen or a part, journeys too; and then
+    /// the scene plays from there.
+    #[test]
+    fn a_change_goes_from_the_old_picture_to_the_new_still() {
+        let part = PixelRect {
+            x: 101,
+            y: 33,
+            w: 300,
+            h: 200,
+        };
+        let (dark, light) = (Theme::Dark, Theme::Light);
+        for (i, leaving) in WAYS.into_iter().enumerate() {
+            for (from, to, activity, view) in [
+                (dark, dark, "broom_journey", None),
+                (dark, light, "warm_hands", Some(part)),
+                (light, dark, "stroll", None),
+            ] {
+                let old = playing(3 + i as u64, "warm_hands", from, view);
+                let mut new = playing(13 + i as u64, activity, to, view);
+                let before = on_screen(&old);
+                new.advance(new.t0);
+                let still = on_screen(&new);
+                new.come_after(&old, leaving, 5);
+                let mut buf = on_screen(&new);
+                assert!(buf == before, "{leaving:?} begins as the old one");
+                watch(&mut new, &mut buf, leaving, 61);
+                assert!(buf == still, "{leaving:?} ends as the new one");
+
+                // Its time is over: all is reported once, and it plays.
+                assert!(new.is_changing() && new.now_ms() == new.t0);
+                new.started = Instant::now();
+                assert!(!new.is_changing());
+                let t = new.t0 + 400;
+                assert_eq!(new.advance(t), [whole_rect(new.view)]);
+                assert!(new.change.is_none());
+                let (full, palette) = new.pkg.frame(to, true, t, Clock::Live).unwrap();
+                let colors: Vec<u32> = palette
+                    .colors()
+                    .iter()
+                    .map(|c| (u32::from(c.r) << 16) | (u32::from(c.g) << 8) | u32::from(c.b))
+                    .collect();
+                let v = new.view;
+                let want: Vec<u32> = (v.y..v.y + v.h)
+                    .flat_map(|y| (v.x..v.x + v.w).map(move |x| (y * 480 + x) as usize))
+                    .map(|i| colors[usize::from(full.pixels[i])])
+                    .collect();
+                assert!(on_screen(&new) == want, "{leaving:?} then plays");
+            }
+        }
+    }
+
+    /// New wallpaper clicked again and again: each change starts from what's
+    /// on screen, however far the one before got.
+    #[test]
+    fn a_change_can_start_in_the_middle_of_another() {
+        let mut shown = playing(1, "warm_hands", Theme::Dark, None);
+        for n in 0..8u64 {
+            let leaving = WAYS[n as usize % 4];
+            let theme = [Theme::Light, Theme::Dark][(n / 2) as usize % 2];
+            let mut new = playing(20 + n, "stroll", theme, None);
+            new.advance(new.t0);
+            let still = on_screen(&new);
+            let before = on_screen(&shown);
+            new.come_after(&shown, leaving, n);
+            let mut buf = on_screen(&new);
+            assert!(buf == before, "change {n} begins with what's there");
+            for ms in [0, 200 + n * 90, 700 + n * 200] {
+                let rects = new.step_change(ms).unwrap();
+                new.write(&mut buf, &rects);
+                assert!(buf == on_screen(&new), "change {n} at {ms} ms");
+            }
+            shown = new;
+            if n == 7 {
+                watch(&mut shown, &mut buf, leaving, 2000);
+                assert!(buf == still);
+            }
+        }
+    }
+
+    /// What plays already is left alone, and the same scene in the other
+    /// theme is known as such.
+    #[test]
+    fn a_player_knows_its_scene() {
+        let p = playing(5, "warm_hands", Theme::Dark, None);
+        let again = Arc::new(ScenePackage::capture(&p.pkg.recipe, 480, 270).unwrap());
+        assert!(p.plays(&again, Theme::Dark, true, None));
+        assert!(!p.plays(&again, Theme::Dark, false, None));
+        assert!(!p.plays(&again, Theme::Light, true, None));
+        assert!(p.shows_the_scene_of(&again));
+        let other = playing(6, "warm_hands", Theme::Dark, None);
+        assert!(!p.plays(&other.pkg, Theme::Dark, true, None));
+        assert!(!p.shows_the_scene_of(&other.pkg));
     }
 }

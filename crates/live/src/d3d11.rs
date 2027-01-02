@@ -377,6 +377,24 @@ mod tests {
         let whole = 320 * 180;
         assert!(copied[..2].iter().all(|&p| p == whole));
         assert!(copied[2..].iter().all(|&p| p < whole / 2), "{copied:?}");
+        // The next scene, in the other theme, in the same window.
+        let other = *pkg.themes().last().unwrap();
+        let mut next = Player::new(pkg.clone(), other, true).unwrap();
+        next.come_after(&player, crate::Leaving::Blow, 1);
+        let mut rects = next.advance(0);
+        for ms in (0..=3060).step_by(170) {
+            rects.extend(next.step_change(ms).unwrap());
+            let staged = gpu.stage(&mut surface, &next, &rects, false).unwrap();
+            let palette = clairlune_render::IndexedPalette::from_colors(
+                next.colors().map(clairlune_scene::Rgb::hex).to_vec(),
+            );
+            let want = to_rgba(next.image(), &palette);
+            assert!(gpu.read_back(&surface).unwrap() == want, "{ms} ms in");
+            if let Some((_, dirty)) = staged {
+                D3d11::flip(&mut surface, &dirty).unwrap();
+            }
+            rects.clear();
+        }
         eprintln!("drew on {}", gpu.name);
         let _ = unsafe { DestroyWindow(hwnd) };
     }
