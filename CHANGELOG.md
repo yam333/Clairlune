@@ -8,6 +8,8 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+## [0.41.0] - 2027-01-02
+
 ### Added
 
 - Scene changes you can watch. With Live on, the old landscape's letters fall,
@@ -1009,7 +1011,8 @@ clairlune-cli
 - The same calm pace at every smoothness; Direct3D 11 live wallpapers on
   Windows that copy only what changed; windows give their memory back.
 
-[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.40.1...HEAD
+[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/yam333/Clairlune/releases/tag/v0.41.0
 [0.40.1]: https://github.com/yam333/Clairlune/releases/tag/v0.40.1
 [0.40.0]: https://github.com/yam333/Clairlune/releases/tag/v0.40.0
 [0.39.0]: https://github.com/yam333/Clairlune/releases/tag/v0.39.0
