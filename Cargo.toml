@@ -31,7 +31,7 @@ clairlune-live = { path = "crates/live", version = "0.41.0" }
 
 # Determinism-critical: pinned exactly. Bumping any of these can change pixels,
 # so a bump must re-bless the golden images and bump GENERATOR_VERSION if output changes.
-rand_chacha = { version = "=0.10.0", default-features = false }
+rand_chacha = { version = "=0.10.1", default-features = false }
 libm = "=0.2.16"
 # Font outlines. (ttf-parser is unmaintained: RUSTSEC-2026-0192.)
 skrifa = { version = "=0.50.0", default-features = false, features = ["std"] }
@@ -52,9 +52,9 @@ tray-icon = { version = "0.26.1", default-features = false }
 rfd = { version = "0.18.0", default-features = false }
 tracing-appender = "0.2.5"
 # Settings UI.
-egui = { version = "0.37.0", default-features = false }
-egui-winit = { version = "0.37.0", default-features = false, features = ["accesskit", "clipboard", "wayland", "x11"] }
-egui-wgpu = { version = "0.37.0", default-features = false, features = ["winit", "macos-window-resize-jitter-fix"] }
+egui = { version = "0.38.1", default-features = false }
+egui-winit = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "wayland", "x11"] }
+egui-wgpu = { version = "0.38.1", default-features = false, features = ["winit", "macos-window-resize-jitter-fix"] }
 wgpu = { version = "30.0.2", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "gles", "wgsl"] }
 pollster = "1.0.3"
 # Single instance: a second launch asks the running copy to open Settings.
@@ -64,7 +64,7 @@ zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2
 # Timeline: local times, time zones and daylight saving.
 jiff = "1.0.1"
 # Platform layer: the Win32 wallpaper, DPI and known-folder APIs.
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",
