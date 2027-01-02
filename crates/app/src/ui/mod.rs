@@ -535,6 +535,35 @@ impl UiWindow {
         Some(look)
     }
 
+    /// Moves the window along with the mouse that pressed its top edge at
+    /// `from` and let go at `to` if it did already (points, `scale` pixels
+    /// each). A busy app gets to the press late, and a drag only starts from
+    /// where the mouse is by then: what it went before, the window goes first.
+    #[cfg(not(feature = "fake-users"))]
+    fn drag(&self, scale: f32, from: egui::Pos2, to: Option<egui::Pos2>) {
+        let (at, held) = clairlune_platform::mouse().unzip();
+        if !self.window.is_maximized() {
+            let gone = match (to, at, self.window.inner_position()) {
+                (Some(to), ..) => (to - from) * scale,
+                (None, Some((x, y)), Ok(corner)) => {
+                    egui::vec2((x - corner.x) as f32, (y - corner.y) as f32)
+                        - from.to_vec2() * scale
+                }
+                _ => egui::Vec2::ZERO,
+            };
+            let (x, y) = (gone.x.round() as i32, gone.y.round() as i32);
+            if (x, y) != (0, 0)
+                && let Ok(was) = self.window.outer_position()
+            {
+                let to = winit::dpi::PhysicalPosition::new(was.x + x, was.y + y);
+                self.window.set_outer_position(to);
+            }
+        }
+        if to.is_none() && held != Some(false) {
+            let _ = self.window.drag_window();
+        }
+    }
+
     /// Lets it be as small as a screen that's smaller than its least size.
     fn least_here(&self) -> Option<((f64, f64), place::Screen)> {
         let screen = place::screen_of(&self.window)?;
@@ -771,10 +800,10 @@ impl UiWindow {
         match self.view.chrome.take() {
             // (Those two wait for a real mouse button to be let go.)
             #[cfg(feature = "fake-users")]
-            Some(view::Chrome::Drag | view::Chrome::Resize(_)) => {}
+            Some(view::Chrome::Drag { .. } | view::Chrome::Resize(_)) => {}
             #[cfg(not(feature = "fake-users"))]
-            Some(view::Chrome::Drag) => {
-                let _ = self.window.drag_window();
+            Some(view::Chrome::Drag { from, to }) => {
+                self.drag(ctx.pixels_per_point(), from, to);
             }
             #[cfg(not(feature = "fake-users"))]
             Some(view::Chrome::Resize(d)) => {

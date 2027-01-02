@@ -398,16 +398,18 @@ def menu_from_behind():
 def press_tray():
     """The keyboard's way: Win+B goes to the tray, arrows to the icon, the
     menu key opens it."""
-    keys("win", "b")
-    time.sleep(0.6)
     a = automation()
-    for _ in range(16):
-        e = a.GetFocusedElement()
-        if "clairlune" in (e.CurrentName or "").lower():
-            keys("shift", "f10")
-            return
-        keys("right")
-        time.sleep(0.15)
+    # (Now and then Windows leaves the focus on Start: press it again.)
+    for _ in range(3):
+        keys("win", "b")
+        time.sleep(0.6)
+        for _ in range(16):
+            e = a.GetFocusedElement()
+            if "clairlune" in (e.CurrentName or "").lower():
+                keys("shift", "f10")
+                return
+            keys("right")
+            time.sleep(0.15)
     raise OSError("the arrows never came to the icon")
 
 
@@ -711,8 +713,10 @@ def picture_size(path):
 
 
 def region(s):
-    # Its middle, clear of the taskbar and the desktop's icons.
-    return (int(s.x + s.w * 0.2), int(s.y + s.h * 0.1), int(s.x + s.w * 0.95), int(s.y + s.h * 0.88))
+    # Clear of the taskbar and, on the main screen, the desktop's icons. (All
+    # the rest: a balloon near the side may be all that moves.)
+    left = 0.1 if s.main else 0
+    return (int(s.x + s.w * left), int(s.y), int(s.x + s.w), int(s.y + s.h * 0.88))
 
 
 def changes(s, seconds):

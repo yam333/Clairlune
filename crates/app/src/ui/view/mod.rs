@@ -38,9 +38,13 @@ pub const OWN_FRAME: bool = cfg!(windows);
 const MAC_TOP: f32 = if cfg!(target_os = "macos") { 28.0 } else { 0.0 };
 
 /// What the window's own frame asks of the window this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Chrome {
-    Drag,
+    /// Pressed at `from`, and let go at `to` if that came in the same frame.
+    Drag {
+        from: egui::Pos2,
+        to: Option<egui::Pos2>,
+    },
     Resize(winit::window::ResizeDirection),
     Minimize,
     Close,
@@ -507,12 +511,29 @@ fn own_frame(ui: &mut Ui, theme: Theme, st: &mut ViewState, screen: Rect) {
             }
         });
     // Where it was pressed: a quick hand is somewhere else by this frame (over
-    // the top edge, and moving the window would have made it taller).
-    let pressed = ui.ctx().input(|i| i.pointer.primary_pressed());
-    let origin = ui
-        .ctx()
-        .input(|i| i.pointer.press_origin().filter(|_| pressed));
-    let Some(at) = origin.or_else(|| ui.ctx().pointer_hover_pos()) else {
+    // the top edge, and moving the window would have made it taller), or has
+    // let go again.
+    let (press, release) = ui.ctx().input(|i| {
+        let mut hand = (None, None);
+        for e in &i.events {
+            if let egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                ..
+            } = e
+            {
+                if *pressed {
+                    hand = (Some(*pos), None);
+                } else {
+                    hand.1 = Some(*pos);
+                }
+            }
+        }
+        hand
+    });
+    let pressed = press.is_some();
+    let Some(at) = press.or_else(|| ui.ctx().pointer_hover_pos()) else {
         return;
     };
     let edge = 6.0;
@@ -541,7 +562,10 @@ fn own_frame(ui: &mut Ui, theme: Theme, st: &mut ViewState, screen: Rect) {
         }
     } else if pressed && at.y - screen.min.y < 36.0 && !minimize.contains(at) && !close.contains(at)
     {
-        st.chrome = Some(Chrome::Drag);
+        st.chrome = Some(Chrome::Drag {
+            from: at,
+            to: release,
+        });
     }
 }
 
@@ -729,21 +753,23 @@ mod tests {
 
     #[test]
     fn a_quick_hand_moves_the_window_and_doesnt_stretch_it() {
-        // Pressed at `from`, and already at `to` in the same frame.
-        let asked = |from: egui::Pos2, to: egui::Pos2| {
+        // Pressed at `from`, and already at `to` in the same frame, still
+        // held or let go again.
+        let asked_by = |from: egui::Pos2, to: egui::Pos2, held: bool| {
             let ctx = egui::Context::default();
             style::apply(&ctx, Theme::Dark);
             let mut st = general();
-            let press = egui::Event::PointerButton {
-                pos: from,
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
                 button: egui::PointerButton::Primary,
-                pressed: true,
+                pressed,
                 modifiers: egui::Modifiers::NONE,
             };
-            for events in [
-                vec![egui::Event::PointerMoved(from)],
-                vec![press, egui::Event::PointerMoved(to)],
-            ] {
+            let mut quick = vec![button(from, true), egui::Event::PointerMoved(to)];
+            if !held {
+                quick.push(button(to, false));
+            }
+            for events in [vec![egui::Event::PointerMoved(from)], quick] {
                 let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 700.0));
                 let input = egui::RawInput {
                     screen_rect: Some(screen),
@@ -755,11 +781,19 @@ mod tests {
             }
             st.chrome
         };
+        let asked = |from, to| asked_by(from, to, true);
         let title = pos2(600.0, 18.0);
-        assert_eq!(asked(title, title), Some(Chrome::Drag));
-        assert_eq!(asked(title, pos2(600.0, 2.0)), Some(Chrome::Drag));
-        assert_eq!(asked(title, pos2(600.0, -60.0)), Some(Chrome::Drag));
-        assert_eq!(asked(title, pos2(600.0, 90.0)), Some(Chrome::Drag));
+        let drag = Some(Chrome::Drag {
+            from: title,
+            to: None,
+        });
+        assert_eq!(asked(title, title), drag);
+        assert_eq!(asked(title, pos2(600.0, 2.0)), drag);
+        assert_eq!(asked(title, pos2(600.0, -60.0)), drag);
+        assert_eq!(asked(title, pos2(600.0, 90.0)), drag);
+        let far = pos2(200.0, 400.0);
+        let (from, to) = (title, Some(far));
+        assert_eq!(asked_by(title, far, false), Some(Chrome::Drag { from, to }));
         let edge = winit::window::ResizeDirection::South;
         assert_eq!(
             asked(pos2(600.0, 697.0), pos2(600.0, 640.0)),

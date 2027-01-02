@@ -341,6 +341,19 @@ pub fn is_active() -> bool {
     }
 }
 
+/// Where the mouse is at this moment (pixels of the desktop), and whether its
+/// main button is held. Windows only.
+pub fn mouse() -> Option<((i32, i32), bool)> {
+    #[cfg(windows)]
+    {
+        windows::mouse()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 /// Draws pop-up menus (the tray's) dark or light, or as apps are (`None`).
 /// Windows only; macOS menus follow the system by themselves.
 pub fn set_menu_theme(dark: Option<bool>) {

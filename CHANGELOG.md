@@ -8,6 +8,15 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: Settings dragged by its top edge keeps up with the mouse when the
+  computer is busy. It used to lag behind, or stay where it was.
+- On a slow computer, live wallpapers leave more time for clicks, menus and
+  windows.
+- A wallpaper saved to the library plays exactly as it did before. Now and then
+  a drifting particle came back a little off.
+
 ## [0.40.0] - 2027-01-02
 
 ### Added

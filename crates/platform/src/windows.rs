@@ -25,6 +25,23 @@ use windows::Win32::UI::Shell::{
 use windows::core::{GUID, w};
 use windows::core::{HSTRING, PWSTR};
 
+pub(crate) fn mouse() -> Option<((i32, i32), bool)> {
+    use ::windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON,
+    };
+    let mut at = Default::default();
+    unsafe { GetCursorPos(&mut at) }.ok()?;
+    // (This one asks for the button itself, whichever hand the mouse is for.)
+    let main = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 {
+        VK_RBUTTON
+    } else {
+        VK_LBUTTON
+    };
+    let held = unsafe { GetAsyncKeyState(main.0.into()) } < 0;
+    Some(((at.x, at.y), held))
+}
+
 /// Drops the icons Explorer remembers. It waits for Explorer to take this in.
 pub(crate) fn refresh_icons() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_FLUSH, None, None) };

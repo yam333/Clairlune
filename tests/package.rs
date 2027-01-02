@@ -88,6 +88,9 @@ fn save_and_load_play_the_same() {
         assert_eq!(back.recipe, pkg.recipe);
         for theme in pkg.themes() {
             assert_eq!(back.hero_ms(theme), pkg.hero_ms(theme));
+            // To the last digit: a particle a hair off lands in another cell.
+            let (a, b) = (pkg.graph(theme).unwrap(), back.graph(theme).unwrap());
+            assert!(a.emitters == b.emitters, "seed {} {theme:?}", r.seed);
             for buddy in [true, false] {
                 for t in times(&pkg, theme) {
                     let a = pkg.frame(theme, buddy, t, Clock::Live).unwrap();

@@ -440,8 +440,7 @@ impl Live {
                     ));
                     return None;
                 }
-                // Keep the rhythm, but never try to catch up after a stall.
-                self.next = Some((next + self.frame()).max(now));
+                self.next = Some(next_frame(next, self.frame(), now, Instant::now()));
             }
             self.next
         }
@@ -474,11 +473,19 @@ impl Live {
                     ));
                     return None;
                 }
-                self.next = Some((next + self.frame()).max(now));
+                self.next = Some(next_frame(next, self.frame(), now, Instant::now()));
             }
             self.next
         }
     }
+}
+
+/// When the frame after one due at `due` and drawn from `began` to `done` is.
+/// It keeps the rhythm, but never tries to catch up after a stall. Where
+/// drawing is slow (no graphics card, big screens) live takes two thirds of
+/// the time at most: clicks and the app's windows need the rest.
+fn next_frame(due: Instant, every: Duration, began: Instant, done: Instant) -> Instant {
+    (due + every).max(done + (done - began) / 2)
 }
 
 /// "Playing on 2 monitors at 30 fps."
@@ -523,6 +530,17 @@ impl Drop for Live {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slow_frames_leave_time_for_clicks() {
+        let (t, ms) = (Instant::now(), Duration::from_millis);
+        // Quick ones keep the rhythm, also when one started a little late.
+        assert_eq!(next_frame(t, ms(83), t, t + ms(5)), t + ms(83));
+        assert_eq!(next_frame(t, ms(16), t + ms(3), t + ms(9)), t + ms(16));
+        // Slow ones and a stall: a pause half as long, and no catching up.
+        assert_eq!(next_frame(t, ms(83), t, t + ms(80)), t + ms(120));
+        assert_eq!(next_frame(t, ms(83), t + ms(900), t + ms(910)), t + ms(915));
+    }
 
     #[test]
     fn explorer_forgot_the_still_but_the_user_did_not_choose() {

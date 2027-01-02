@@ -3,6 +3,8 @@ name: "Check: fake users"
 # Made-up people use Clairlune, each in their own way, to find what breaks
 # (throwaway machines only: they take the desktop over):
 # - on Linux, a crowd at clairlune-cli (scripts/fake_users_cli.py);
+# - on Linux too, random scenes at random sizes, every frame of them checked
+#   (crates/live/examples/soak.rs);
 # - on Windows and macOS, a crowd at simulated windows (ui/swarm.rs), and one
 #   after another at the real app, its files spoiled now and then
 #   (app/fake_user.rs).
@@ -20,6 +22,7 @@ on:
       - "scripts/fake_users_cli.py"
       - "crates/app/src/app/fake_user.rs"
       - "crates/app/src/ui/swarm.rs"
+      - "crates/live/examples/soak.rs"
 
 permissions:
   contents: read
@@ -49,6 +52,21 @@ jobs:
           cache-on-failure: true
       - run: cargo build --release -p clairlune-cli
       - run: python3 scripts/fake_users_cli.py target/release/clairlune-cli --seconds 60 --seed "$SEED"
+
+  scenes:
+    name: Random scenes, played hard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: soak
+          cache-on-failure: true
+      - run: cargo build --release -p clairlune-live --example soak
+      - run: target/release/examples/soak 90 "$SEED"
 
   windows:
     name: A crowd at the windows (${{ matrix.os }})
