@@ -248,13 +248,16 @@ fn layout_cells(g: &SceneGraph, line: bool) -> Vec<usize> {
 fn theme_toggle_keeps_the_layout_on_every_landscape() {
     use clairlune_scene::archetype::ARCHETYPE_INFO;
     use clairlune_scene::{Aspect, ContentContext, compose};
+    let mut moved = Vec::new();
     for info in ARCHETYPE_INFO.iter().filter(|a| a.implemented) {
         let ctx = ContentContext {
             enabled_archetypes: vec![info.id.to_string()],
             ..ContentContext::default()
         };
         for seed in 0..24u64 {
-            for (w, h) in [(640, 360), (1280, 360), (270, 480)] {
+            // (The finest details only come on a big screen.)
+            let big = (seed < 6).then_some((1920, 1080));
+            for (w, h) in [(640, 360), (1280, 360), (270, 480)].into_iter().chain(big) {
                 let r = compose(seed, Aspect::from_size(w, h), &ctx);
                 if r.is_theme_locked() {
                     continue;
@@ -273,15 +276,15 @@ fn theme_toggle_keeps_the_layout_on_every_landscape() {
                 let shape = |g: &SceneGraph| -> Vec<bool> {
                     cells.iter().map(|&i| g.cells[i].glyph != 0).collect()
                 };
-                assert_eq!(
-                    shape(&dark),
-                    shape(&light),
-                    "{} seed {seed} at {w}x{h}",
-                    info.id
-                );
+                let (a, b) = (shape(&dark), shape(&light));
+                let n = a.iter().zip(&b).filter(|(a, b)| a != b).count();
+                if n > 0 {
+                    moved.push(format!("{} seed {seed} at {w}x{h}: {n} cells", info.id));
+                }
             }
         }
     }
+    assert!(moved.is_empty(), "{}", moved.join("\n"));
 }
 
 /// Recipes can be edited by hand: a horizon off the screen makes an odd

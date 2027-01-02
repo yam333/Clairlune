@@ -8,6 +8,35 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+### Added
+
+- New mountain landscapes: a cliff monastery, a rope bridge, a mine, a mountain
+  pass and a crater lake.
+- In the woods: birches, redwoods, a jungle temple, a forest cabin, a blossom
+  grove, mangroves, an autumn road and a campsite.
+- In the fields: a pumpkin patch, a farm, tulips, an orchard, a hedge maze,
+  beehives and a steam train.
+- On the water: a lily pond, a stilt village, tall ships, a watermill, a beach,
+  a sunken city and a riverboat.
+- In the desert: rock arches, hoodoos, a camp, a ghost town, an adobe village,
+  buttes, a rock temple, fossils, a desert road and a sand palace.
+- In the snow: igloos, an ice palace, ski slopes, a glacier, a winter cabin,
+  penguins, frozen falls, an ice cave, a polar station, snowmen and an icebound
+  ship.
+- In town: a canal town, a clock tower, a tram street, a neon city, a cathedral
+  and a pagoda town.
+- In the sky and space: a Mars base, radio dishes, airships, asteroids, a space
+  station, a galaxy, an alien garden, a cloud city and a black hole.
+- Colours and Letters in Settings > Content fold open and shut. Folded, they
+  show the ones you picked, and one tick turns them all on.
+
+### Changed
+
+- Landscapes that a journey goes through no longer come up much more often than
+  the others.
+- With more to pick from, some seeds now come with another scene. Saved
+  wallpapers stay as they are.
+
 ## [0.39.0] - 2027-01-02
 
 ### Added

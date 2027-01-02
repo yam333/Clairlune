@@ -20,8 +20,9 @@ pub(crate) enum UiStep {
     OpenAsking(Theme),
     /// The tray icon hidden or shown again, as the setting does it.
     Tray(bool),
-    /// Every landscape group on Content open.
-    OpenGroups,
+    /// On Content: every landscape group open or not, the colours and the
+    /// letters too.
+    OpenGroups(bool, bool),
     /// Spread across on or off (the arrangement shows on Display).
     Span(bool),
     OpenLibrary,
@@ -123,15 +124,22 @@ impl UiTest {
         steps.push((ms(27000), UiStep::Span(false)));
         // Content's palettes and letters, near the foot of the page.
         steps.push((ms(27300), UiStep::Open(Theme::Dark, Section::Content)));
+        steps.push((ms(27400), UiStep::OpenGroups(false, true)));
         steps.push((ms(27600), UiStep::Page(None, false, false, 9000.0)));
         steps.push((ms(28300), UiStep::Screenshot("settings-dark-colours.png")));
         steps.push((ms(28800), UiStep::Close));
         // And its landscape groups, all open.
         steps.push((ms(29100), UiStep::Open(Theme::Light, Section::Content)));
-        steps.push((ms(29300), UiStep::OpenGroups));
+        steps.push((ms(29300), UiStep::OpenGroups(true, false)));
         steps.push((ms(31500), UiStep::Screenshot("settings-light-groups.png")));
         steps.push((ms(31800), UiStep::Close));
-        steps.push((ms(32100), UiStep::Exit));
+        // Everything folded.
+        steps.push((ms(32100), UiStep::Open(Theme::Dark, Section::Content)));
+        steps.push((ms(32300), UiStep::OpenGroups(false, false)));
+        steps.push((ms(32400), UiStep::Page(None, false, false, 9000.0)));
+        steps.push((ms(33100), UiStep::Screenshot("settings-dark-folded.png")));
+        steps.push((ms(33400), UiStep::Close));
+        steps.push((ms(33700), UiStep::Exit));
         UiTest {
             out,
             steps,
@@ -174,9 +182,13 @@ impl App {
                         ps.scroll_to = Some(scroll);
                     }
                 }
-                UiStep::OpenGroups => {
+                UiStep::OpenGroups(lands, tiles) => {
                     if let Some(w) = &mut self.settings_window {
-                        w.page_state().open_groups = ui::view::OpenGroups([true; 8]);
+                        w.page_state().open_groups = ui::view::OpenGroups {
+                            lands: [lands; 8],
+                            colours: tiles,
+                            letters: tiles,
+                        };
                     }
                 }
                 UiStep::Span(on) => {

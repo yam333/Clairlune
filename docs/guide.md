@@ -169,7 +169,8 @@ window.
 - **Clawd:** Clawd on or off.
 - **Content:** which landscapes (each tile shows that landscape, and the
   groups fold open and shut), activities and weather to pick from. Click one
-  to turn it on or off, or hold the button down and drag over several. Some
+  to turn it on or off, or hold the button down and drag over several. The
+  tick on a group's row turns all of it on or off. Some
   weather only comes with the landscapes it belongs to, such as sea spray,
   sandstorms, sky lanterns, fireworks, bats, auroras, bees, hot-air balloons
   and searchlights. Also here: the look (line art, dithered or engraved),
@@ -178,6 +179,7 @@ window.
   each with a light and a dark version), the letters the scenes are drawn in
   (text, braille, blocks, katakana, Greek, Cyrillic, arrows, cross stitch and
   more), and zoom (Clawd up close, smaller, or tiny in a huge landscape).
+  Colours and Letters fold open and shut too, showing the ones you picked.
   With several looks, colours or letter sets on, each wallpaper picks one.
 - **Archive** and **Export:** how long past wallpapers are kept, and where
   saved PNGs and GIFs go (Choose… opens the system's folder picker; Copy puts

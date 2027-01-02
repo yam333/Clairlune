@@ -49,11 +49,13 @@ pub(crate) mod saguaros;
 pub(crate) mod salt_flats;
 pub(crate) mod savanna;
 pub(crate) mod sea_stacks;
+pub(crate) mod sets;
 pub(crate) mod shipwreck;
 pub(crate) mod shore;
 pub(crate) mod shrine;
 pub(crate) mod sky_islands;
 pub(crate) mod snowfield;
+pub(crate) mod stage;
 pub(crate) mod standing_stones;
 pub(crate) mod stone_heads;
 pub(crate) mod strokes;
@@ -76,7 +78,7 @@ use crate::recipe::{SceneRecipe, TimeOfDay};
 
 /// Archetypes this generator version can paint. Must match the `implemented`
 /// flags in `archetype::ARCHETYPE_INFO` (checked by a test).
-pub const PAINTED: [&str; 57] = [
+pub const PAINTED: [&str; 120] = [
     "canyon",
     "mountains",
     "desert",
@@ -134,6 +136,69 @@ pub const PAINTED: [&str; 57] = [
     "night_market",
     "shipwreck",
     "rocket_pad",
+    "cliff_monastery",
+    "rope_bridge",
+    "mine",
+    "mountain_pass",
+    "crater_lake",
+    "birches",
+    "redwoods",
+    "jungle_temple",
+    "forest_cabin",
+    "blossom_grove",
+    "mangroves",
+    "autumn_road",
+    "campsite",
+    "pumpkins",
+    "farm",
+    "tulips",
+    "orchard",
+    "hedge_maze",
+    "beehives",
+    "steam_train",
+    "lily_pond",
+    "stilt_village",
+    "tall_ships",
+    "watermill",
+    "beach_huts",
+    "sunken_city",
+    "riverboat",
+    "rock_arches",
+    "hoodoos",
+    "desert_camp",
+    "ghost_town",
+    "adobe_village",
+    "buttes",
+    "rock_temple",
+    "fossils",
+    "desert_road",
+    "sand_palace",
+    "igloos",
+    "ice_palace",
+    "ski_slopes",
+    "glacier",
+    "winter_cabin",
+    "penguins",
+    "frozen_falls",
+    "ice_cave",
+    "polar_station",
+    "snowmen",
+    "icebound_ship",
+    "canal_town",
+    "clock_tower",
+    "tram_street",
+    "neon_city",
+    "cathedral",
+    "pagoda_town",
+    "mars_base",
+    "radio_dishes",
+    "airships",
+    "asteroids",
+    "space_station",
+    "galaxy",
+    "alien_garden",
+    "cloud_city",
+    "black_hole",
 ];
 
 /// What an archetype paints for a journey: the still background's sky limit
@@ -286,7 +351,13 @@ pub(crate) fn still_line(archetype: &str, ctx: &Ctx) -> Option<f64> {
         "islands" => islands::SEA_LINE,
         "salt_flats" => -salt_flats::FLAT,
         "shipwreck" => -shipwreck::SEA,
-        _ => return sea_line(archetype, ctx),
+        _ => {
+            return match sets::find(archetype).and_then(|s| s.water) {
+                Some(t) if t < 0.0 => Some(ctx.horizon * (1.0 + t)),
+                Some(t) => Some(ctx.horizon + t * (1.0 - ctx.horizon)),
+                None => sea_line(archetype, ctx),
+            };
+        }
     };
     Some(ctx.horizon + from)
 }
@@ -308,7 +379,7 @@ pub(crate) fn drawn_land(archetype: &str) -> bool {
             | "stone_heads"
             | "shipwreck"
             | "funfair"
-    )
+    ) || sets::find(archetype).is_some_and(|s| s.drawn)
 }
 
 /// Keeps the stars off something standing in the sky in this column (a
@@ -414,7 +485,14 @@ pub(crate) fn background(archetype: &str, ctx: &Ctx, cells: &mut [Cell]) -> Vec<
         "night_market" => night_market::background(ctx, cells),
         "shipwreck" => shipwreck::background(ctx, cells),
         "rocket_pad" => rocket_pad::background(ctx, cells),
-        other => unreachable!("archetype `{other}` is not painted"),
+        other => match sets::find(other) {
+            Some(set) => {
+                let mut stage = stage::Stage::new(ctx, cells, other);
+                (set.paint)(&mut stage);
+                stage.done()
+            }
+            None => unreachable!("archetype `{other}` is not painted"),
+        },
     }
 }
 
@@ -434,7 +512,10 @@ fn ledge_style(archetype: &str) -> &'static ledge::LedgeStyle {
         | "great_tree" | "standing_stones" | "lantern_lake" | "windmills" | "zen_garden"
         | "viaduct" | "greenhouse" | "sunflowers" | "rice_terraces" | "castle" | "treehouses"
         | "funfair" | "stone_heads" | "vineyard" | "night_market" | "rocket_pad" => &ledge::GRASS,
-        other => unreachable!("archetype `{other}` is not painted"),
+        other => match sets::find(other) {
+            Some(set) => set.ledge,
+            None => unreachable!("archetype `{other}` is not painted"),
+        },
     }
 }
 

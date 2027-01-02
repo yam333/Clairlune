@@ -80,7 +80,7 @@ pub(crate) const ZOOMS: [Item; 3] = [
     ("vast", "Vast", "Clawd tiny in a huge landscape"),
 ];
 
-pub(crate) const LANDSCAPES: [Item; 57] = [
+pub(crate) const LANDSCAPES: [Item; 120] = [
     ("canyon", "Canyon", ""),
     ("mountains", "Mountains", ""),
     ("forest", "Forest", ""),
@@ -238,6 +238,149 @@ pub(crate) const LANDSCAPES: [Item; 57] = [
         "Rocket pad",
         "A rocket by its tower, ready to go",
     ),
+    (
+        "cliff_monastery",
+        "Cliff monastery",
+        "White houses over the clouds",
+    ),
+    ("rope_bridge", "Rope bridge", "Planks over a deep gorge"),
+    ("mine", "Mine", "A head frame, rails and carts of ore"),
+    ("mountain_pass", "Mountain pass", "A road in hairpin bends"),
+    (
+        "crater_lake",
+        "Crater lake",
+        "Still water in an old volcano",
+    ),
+    ("birches", "Birch wood", "White trunks and falling leaves"),
+    ("redwoods", "Redwoods", "Giants, one with a road through it"),
+    (
+        "jungle_temple",
+        "Jungle temple",
+        "Steps overgrown with vines",
+    ),
+    ("forest_cabin", "Forest cabin", "A log cabin by a stream"),
+    ("blossom_grove", "Blossom grove", "Cherry trees in flower"),
+    ("mangroves", "Mangroves", "Trees on stilts of root"),
+    ("autumn_road", "Autumn road", "An avenue of old trees"),
+    (
+        "campsite",
+        "Campsite",
+        "Tents and string lights under pines",
+    ),
+    (
+        "pumpkins",
+        "Pumpkin patch",
+        "A scarecrow and jack-o'-lanterns",
+    ),
+    ("farm", "Farm", "A barn, a silo, cows and hay bales"),
+    ("tulips", "Tulip fields", "Bands of flowers and a mill"),
+    ("orchard", "Orchard", "Apple trees, ladders and baskets"),
+    ("hedge_maze", "Hedge maze", "Lost between clipped hedges"),
+    ("beehives", "Beehives", "Hives in a flower meadow"),
+    (
+        "steam_train",
+        "Steam train",
+        "Crossing the fields, smoke and all",
+    ),
+    (
+        "lily_pond",
+        "Lily pond",
+        "Lotus flowers and an arched bridge",
+    ),
+    (
+        "stilt_village",
+        "Stilt village",
+        "Huts and walkways over a lagoon",
+    ),
+    ("tall_ships", "Tall ships", "Full sail on the open sea"),
+    (
+        "watermill",
+        "Watermill",
+        "A wheel turning by a stone bridge",
+    ),
+    ("beach_huts", "Beach", "Huts, parasols and palms"),
+    (
+        "sunken_city",
+        "Sunken city",
+        "Towers and statues in the sea",
+    ),
+    ("riverboat", "Riverboat", "A paddle steamer on a wide river"),
+    ("rock_arches", "Rock arches", "Stone worn into windows"),
+    ("hoodoos", "Hoodoos", "A crowd of striped spires"),
+    ("desert_camp", "Desert camp", "Tents, lamps and camels"),
+    ("ghost_town", "Ghost town", "A street with nobody in it"),
+    (
+        "adobe_village",
+        "Adobe village",
+        "Clay houses stacked like steps",
+    ),
+    ("buttes", "Buttes", "Towers of rock and a lone road"),
+    ("rock_temple", "Rock temple", "Columns cut into a cliff"),
+    ("fossils", "Fossils", "Old bones coming out of the sand"),
+    (
+        "desert_road",
+        "Desert road",
+        "A filling station and a long way to go",
+    ),
+    (
+        "sand_palace",
+        "Sand palace",
+        "Domes and towers by moonlight",
+    ),
+    ("igloos", "Igloos", "Snow houses with a light on"),
+    ("ice_palace", "Ice palace", "Towers of cut ice"),
+    ("ski_slopes", "Ski slopes", "A chairlift, flags and a lodge"),
+    ("glacier", "Glacier", "A river of ice between peaks"),
+    (
+        "winter_cabin",
+        "Winter cabin",
+        "Lights in the window, snow on the roof",
+    ),
+    ("penguins", "Penguins", "A whole colony of them"),
+    (
+        "frozen_falls",
+        "Frozen falls",
+        "A waterfall stopped by the cold",
+    ),
+    ("ice_cave", "Ice cave", "Looking out past the icicles"),
+    (
+        "polar_station",
+        "Polar station",
+        "Cabins on legs at the end of the world",
+    ),
+    ("snowmen", "Snowmen", "A hill full of them"),
+    (
+        "icebound_ship",
+        "Icebound ship",
+        "Masts over the frozen sea",
+    ),
+    ("canal_town", "Canal town", "Tall gables and a stone bridge"),
+    (
+        "clock_tower",
+        "Clock tower",
+        "A square with lamps and arcades",
+    ),
+    ("tram_street", "Tram street", "Up the hill by tram"),
+    ("neon_city", "Neon city", "Signs, bridges and rain"),
+    ("cathedral", "Cathedral", "Spires and a rose window"),
+    ("pagoda_town", "Pagoda town", "Roofs under a tall pagoda"),
+    ("mars_base", "Mars base", "Domes and a rover on red sand"),
+    ("radio_dishes", "Radio dishes", "Listening to the stars"),
+    ("airships", "Airships", "A mooring tower and a fleet"),
+    (
+        "asteroids",
+        "Asteroids",
+        "Tumbling rocks and a small outpost",
+    ),
+    (
+        "space_station",
+        "Space station",
+        "A great wheel over a planet",
+    ),
+    ("galaxy", "Galaxy", "A spiral across the whole sky"),
+    ("alien_garden", "Alien garden", "Odd plants under two moons"),
+    ("cloud_city", "Cloud city", "Towers over a sea of clouds"),
+    ("black_hole", "Black hole", "Light bent round the dark"),
 ];
 
 /// The landscapes by kind, each in one group.
@@ -255,6 +398,11 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "rice_terraces",
             "cave",
             "crystals",
+            "cliff_monastery",
+            "rope_bridge",
+            "mine",
+            "mountain_pass",
+            "crater_lake",
         ],
     ),
     (
@@ -267,6 +415,14 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "treehouses",
             "swamp",
             "shrine",
+            "birches",
+            "redwoods",
+            "jungle_temple",
+            "forest_cabin",
+            "blossom_grove",
+            "mangroves",
+            "autumn_road",
+            "campsite",
         ],
     ),
     (
@@ -280,6 +436,13 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "standing_stones",
             "stone_heads",
             "vineyard",
+            "pumpkins",
+            "farm",
+            "tulips",
+            "orchard",
+            "hedge_maze",
+            "beehives",
+            "steam_train",
         ],
     ),
     (
@@ -293,15 +456,54 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "lantern_lake",
             "sea_stacks",
             "shipwreck",
+            "lily_pond",
+            "stilt_village",
+            "tall_ships",
+            "watermill",
+            "beach_huts",
+            "sunken_city",
+            "riverboat",
         ],
     ),
     (
         "Desert",
-        &["desert", "oasis", "pyramids", "salt_flats", "saguaros"],
+        &[
+            "desert",
+            "oasis",
+            "pyramids",
+            "salt_flats",
+            "saguaros",
+            "rock_arches",
+            "hoodoos",
+            "desert_camp",
+            "ghost_town",
+            "adobe_village",
+            "buttes",
+            "rock_temple",
+            "fossils",
+            "desert_road",
+            "sand_palace",
+        ],
     ),
     (
         "Snow",
-        &["snowfield", "icebergs", "hot_springs", "alpine_village"],
+        &[
+            "snowfield",
+            "icebergs",
+            "hot_springs",
+            "alpine_village",
+            "igloos",
+            "ice_palace",
+            "ski_slopes",
+            "glacier",
+            "winter_cabin",
+            "penguins",
+            "frozen_falls",
+            "ice_cave",
+            "polar_station",
+            "snowmen",
+            "icebound_ship",
+        ],
     ),
     (
         "Town",
@@ -315,6 +517,12 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "ruins",
             "suspension_bridge",
             "night_market",
+            "canal_town",
+            "clock_tower",
+            "tram_street",
+            "neon_city",
+            "cathedral",
+            "pagoda_town",
         ],
     ),
     (
@@ -326,19 +534,37 @@ pub(crate) const LANDSCAPE_GROUPS: [Group; 8] = [
             "wizard_tower",
             "ringed_planet",
             "rocket_pad",
+            "mars_base",
+            "radio_dishes",
+            "airships",
+            "asteroids",
+            "space_station",
+            "galaxy",
+            "alien_garden",
+            "cloud_city",
+            "black_hole",
         ],
     ),
 ];
 
-/// Which of [`LANDSCAPE_GROUPS`] are open: the first, to begin with.
+/// Which of [`LANDSCAPE_GROUPS`] are open (the first, to begin with), and
+/// whether the colours and the letters are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OpenGroups(pub(crate) [bool; LANDSCAPE_GROUPS.len()]);
+pub struct OpenGroups {
+    pub(crate) lands: [bool; LANDSCAPE_GROUPS.len()],
+    pub(crate) colours: bool,
+    pub(crate) letters: bool,
+}
 
 impl Default for OpenGroups {
     fn default() -> Self {
-        let mut open = [false; LANDSCAPE_GROUPS.len()];
-        open[0] = true;
-        OpenGroups(open)
+        let mut lands = [false; LANDSCAPE_GROUPS.len()];
+        lands[0] = true;
+        OpenGroups {
+            lands,
+            colours: false,
+            letters: false,
+        }
     }
 }
 

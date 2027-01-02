@@ -197,7 +197,7 @@ pub(crate) fn inspector(
                     archetypes,
                     &view::LANDSCAPES,
                     &view::LANDSCAPE_GROUPS,
-                    &mut st.open_groups.0,
+                    &mut st.open_groups.lands,
                 );
                 group(ui, "Activities");
                 filter_checks(ui, activities, &view::ACTIVITIES, &[]);

@@ -14,6 +14,7 @@ use crate::recipe::{
     SceneRecipe, TimeOfDay, ZOOMS,
 };
 use crate::rng::Rng;
+use std::collections::BTreeMap;
 
 /// Builds a recipe from the built-in activity catalog.
 pub fn compose(seed: u64, aspect: Aspect, ctx: &ContentContext) -> SceneRecipe {
@@ -58,7 +59,8 @@ pub fn compose_with(
         candidates = ?eligible.iter().map(|(a, f)| (a.id.as_str(), f.len())).collect::<Vec<_>>(),
         "activity candidates (id, fitting archetypes)"
     );
-    let picked = pick_activity(seed, &eligible, ctx);
+    let spread = Spread::of(&eligible);
+    let picked = pick_activity(seed, &eligible, &spread, ctx);
     if picked.is_none() {
         tracing::warn!(
             target: "clairlune_scene::compose",
@@ -74,7 +76,7 @@ pub fn compose_with(
         None if !archetypes.is_empty() => &archetypes,
         None => &fallback,
     };
-    let archetype = pick_archetype(seed, candidates, &eligible, ctx);
+    let archetype = pick_archetype(seed, candidates, &spread, ctx);
 
     // Step 2: one time of day per theme, from what the activity allows.
     let mut tod = Rng::stream(seed, "time_of_day");
@@ -321,16 +323,16 @@ fn pick_opt<T: Copy>(rng: &mut Rng, items: &[T]) -> Option<T> {
 fn pick_activity<'a, 'b>(
     seed: u64,
     eligible: &'b [(&'a Activity, Vec<&'static ArchetypeInfo>)],
+    spread: &Spread,
     ctx: &ContentContext,
 ) -> Option<&'b (&'a Activity, Vec<&'static ArchetypeInfo>)> {
     if eligible.is_empty() {
         return None;
     }
     let last = ctx.recent.last().and_then(|h| h.activity.as_deref());
-    let spread = spread(eligible);
     let weights: Vec<u32> = eligible
         .iter()
-        .zip(&spread)
+        .zip(&spread.held)
         .map(|((a, _), &s)| {
             if eligible.len() > 1 && Some(a.id.as_str()) == last {
                 return 0;
@@ -348,96 +350,92 @@ fn pick_activity<'a, 'b>(
     Some(&eligible[rng.weighted_index(&weights)])
 }
 
-/// For each eligible activity, how much to hold it back because the
-/// landscapes it fits are crowded by others: activities that only fit one
-/// or two landscapes (the journeys, the snow sports) would otherwise give
-/// those landscapes far more than their share. Each activity's scenes are
-/// split over its landscapes as [`pick_archetype`] splits them; a
-/// landscape's load is what all activities send it; an activity's factor is
-/// the fair share over the load, averaged over where its scenes go, square
-/// rooted so activities stay near their own weights, and never below a
-/// half, so none is starved. 1 where nothing is crowded. Plain f64 arithmetic in a fixed order: the same on every machine.
-fn spread(eligible: &[(&Activity, Vec<&'static ArchetypeInfo>)]) -> Vec<f64> {
-    let hosted = |id: &str| -> f64 {
-        eligible
-            .iter()
-            .filter(|(_, fits)| fits.iter().any(|f| f.id == id))
-            .map(|(a, _)| f64::from(int_weight(a.weight)))
-            .sum::<f64>()
-            .max(1.0)
-    };
-    // Where each activity's scenes go: (landscape id, share).
-    let splits: Vec<Vec<(&str, f64)>> = eligible
-        .iter()
-        .map(|(_, fits)| {
-            let inv: Vec<f64> = fits.iter().map(|f| 1.0 / hosted(f.id)).collect();
-            let total: f64 = inv.iter().sum();
-            fits.iter()
-                .zip(inv)
-                .map(|(f, i)| (f.id, i / total))
-                .collect()
-        })
-        .collect();
-    let mut load: Vec<(&str, f64)> = Vec::new();
-    for ((a, _), split) in eligible.iter().zip(&splits) {
-        let w = f64::from(int_weight(a.weight));
-        for &(id, share) in split {
-            match load.iter_mut().find(|(l, _)| *l == id) {
-                Some((_, v)) => *v += w * share,
-                None => load.push((id, w * share)),
-            }
-        }
-    }
-    if load.is_empty() {
-        return vec![1.0; eligible.len()];
-    }
-    let fair = load.iter().map(|(_, v)| v).sum::<f64>() / load.len() as f64;
-    splits
-        .iter()
-        .map(|split| {
-            let f: f64 = split
-                .iter()
-                .map(|&(id, share)| {
-                    let l = load
-                        .iter()
-                        .find(|(l, _)| *l == id)
-                        .map_or(fair, |(_, v)| *v);
-                    share * (fair / l).min(1.0)
-                })
-                .sum();
-            f.sqrt().max(0.5)
-        })
-        .collect()
+/// How the scenes spread over the landscapes: activities that only fit one
+/// or two of them (the journeys, the snow sports) would otherwise give those
+/// far more than their share.
+///
+/// Each activity's scenes are split over its landscapes by what those host;
+/// a landscape's load is what all activities send it. Plain f64 arithmetic
+/// in a fixed order: the same on every machine.
+struct Spread {
+    /// For each eligible activity, how much to hold it back because its
+    /// landscapes are crowded by others: the fair share over the load,
+    /// averaged over where its scenes go, square rooted so activities stay
+    /// near their own weights, and never below a half, so none is starved.
+    /// 1 where nothing is crowded.
+    held: Vec<f64>,
+    /// How readily a landscape takes an activity that fits others too: less
+    /// the more it hosts, so one that hosts few, like the interior, is not
+    /// crowded out by those that host nearly everything, and less again when
+    /// its load is over the fair share.
+    lands: BTreeMap<&'static str, f64>,
 }
 
-/// Weighted pick with the most recent archetype down-weighted. Each
-/// landscape is also weighted against how many of the eligible activities
-/// (by their weight) it hosts, so one that hosts few, like the interior, is
-/// not crowded out by those that host nearly everything.
+impl Spread {
+    fn of(eligible: &[(&Activity, Vec<&'static ArchetypeInfo>)]) -> Spread {
+        // What each landscape hosts, by the activities' weights.
+        let mut hosted: BTreeMap<&'static str, f64> = BTreeMap::new();
+        for (a, fits) in eligible {
+            for f in fits {
+                *hosted.entry(f.id).or_default() += f64::from(int_weight(a.weight));
+            }
+        }
+        // Where each activity's scenes go: (landscape id, share).
+        let splits: Vec<Vec<(&'static str, f64)>> = eligible
+            .iter()
+            .map(|(_, fits)| {
+                let inv: Vec<f64> = fits.iter().map(|f| 1.0 / hosted[f.id].max(1.0)).collect();
+                let total: f64 = inv.iter().sum();
+                fits.iter()
+                    .zip(inv)
+                    .map(|(f, i)| (f.id, i / total))
+                    .collect()
+            })
+            .collect();
+        let mut load: BTreeMap<&'static str, f64> = BTreeMap::new();
+        for ((a, _), split) in eligible.iter().zip(&splits) {
+            for &(id, share) in split {
+                *load.entry(id).or_default() += f64::from(int_weight(a.weight)) * share;
+            }
+        }
+        let fair = load.values().sum::<f64>() / load.len().max(1) as f64;
+        // 1, or less for a crowded one.
+        let room = |id: &str| (fair / load[id]).min(1.0);
+        Spread {
+            held: splits
+                .iter()
+                .map(|split| {
+                    let f: f64 = split.iter().map(|&(id, share)| share * room(id)).sum();
+                    f.sqrt().max(0.5)
+                })
+                .collect(),
+            lands: hosted
+                .iter()
+                .map(|(&id, h)| (id, room(id) / h.max(1.0)))
+                .collect(),
+        }
+    }
+}
+
+/// Weighted pick with the most recent archetype down-weighted, and each as
+/// the [`Spread`] says.
 fn pick_archetype(
     seed: u64,
     candidates: &[&'static ArchetypeInfo],
-    eligible: &[(&Activity, Vec<&'static ArchetypeInfo>)],
+    spread: &Spread,
     ctx: &ContentContext,
 ) -> &'static ArchetypeInfo {
     let last = ctx.recent.last().map(|h| h.archetype.as_str());
-    let hosted = |id: &str| -> u64 {
-        eligible
-            .iter()
-            .filter(|(_, fits)| fits.iter().any(|f| f.id == id))
-            .map(|(a, _)| u64::from(int_weight(a.weight)))
-            .sum::<u64>()
-            .max(1)
-    };
     let weights: Vec<u32> = candidates
         .iter()
         .map(|a| {
-            let base: u64 = if candidates.len() > 1 && Some(a.id) == last {
-                1
+            let base = if candidates.len() > 1 && Some(a.id) == last {
+                1_000_000.0
             } else {
-                4
+                4_000_000.0
             };
-            (base * 1_000_000 / hosted(a.id)).max(1) as u32
+            let w = base * spread.lands.get(a.id).copied().unwrap_or(1.0);
+            (w.round() as u32).max(1)
         })
         .collect();
     let mut rng = Rng::stream(seed, "archetype");

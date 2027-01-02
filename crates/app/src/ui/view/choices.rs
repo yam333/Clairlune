@@ -163,6 +163,14 @@ impl<'a> Choices<'a> {
         }
     }
 
+    /// The one that's on when nothing was chosen, where that's just one.
+    fn usual(&self) -> Option<usize> {
+        match self.empty {
+            Empty::All => None,
+            Empty::Only(only) => self.items.iter().position(|(id, _, _)| *id == only),
+        }
+    }
+
     fn count(&self) -> usize {
         self.on.iter().filter(|x| **x).count()
     }
@@ -317,29 +325,38 @@ pub(crate) fn filter_groups(
     ch.save(list, &[]);
 }
 
-/// Choices as tiles: a small scene of each (drawn once by the app, as
-/// `<key><id>.png`; a quiet placeholder until it's there), its name, and a
-/// tick when on. One that's off stays in view, dimmed.
-pub(crate) fn pic_tiles(
+/// Choices as tiles under a row that opens and closes them (`open`): a small
+/// scene of each (drawn once by the app, as `<key><id>.png`; a quiet
+/// placeholder until it's there), its name, and a tick when on. One that's
+/// off stays in view, dimmed.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn pic_section(
     ui: &mut Ui,
     theme: Theme,
     list: &mut Vec<String>,
     items: &[Item],
     empty: Empty,
+    (name, open): (&str, &mut bool),
     key: &str,
     lands: &mut LandThumbs,
 ) {
     let mut ch = Choices::of(items, list, empty);
     let mut sweep = Sweep::here(ui, items[0].0);
+    let mut ticks = Sweep::here(ui, name);
     let every: Vec<usize> = (0..items.len()).collect();
-    tiles(ui, theme, &mut ch, &every, &mut sweep, key, lands);
-    ch.all_link(ui);
+    let pics = Some((key, &mut *lands));
+    group_row(ui, theme, name, open, &mut ch, &every, &mut ticks, pics);
+    if *open {
+        ui.add_space(space::S2 + space::S1);
+        tiles(ui, theme, &mut ch, &every, &mut sweep, key, lands);
+    }
     sweep.done(ui);
+    ticks.done(ui);
     ch.save(list, &[]);
 }
 
-/// [`pic_tiles`] in groups that open and close (`open`): a row for each, a
-/// few of its pictures in it while it's closed.
+/// The tiles of [`pic_section`] in several groups: a row for each, a few of
+/// its pictures in it while it's closed.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn pic_groups(
     ui: &mut Ui,
@@ -401,7 +418,8 @@ fn group_row(
         *open = !*open;
     }
     let on = members.iter().filter(|&&i| ch.on[i]).count();
-    let (all, others) = (on == members.len(), ch.count() > on);
+    let usual = ch.usual().filter(|i| members.contains(i));
+    let (all, others) = (on == members.len(), ch.count() > on || usual.is_some());
     let spot = Rect::from_center_size(pos2(rect.max.x - 20.0, rect.center().y), vec2(36.0, h));
     let sense = senses(all && !others);
     let tick = ui.interact(spot, resp.id.with("all"), sense);
@@ -409,7 +427,8 @@ fn group_row(
         let what = format!("All of {name}");
         egui::WidgetInfo::selected(egui::Role::CheckBox, !all || others, all, what)
     });
-    // (With nothing else on, turning it off leaves one of them on.)
+    // (With nothing else on, turning it off leaves one of them on: the usual
+    // one.)
     let other = !all || !others;
     let to = if tick.clicked() || ticks.starts(ui, &tick, other) {
         Some(other)
@@ -417,7 +436,10 @@ fn group_row(
         ticks.over(spot)
     };
     if let Some(to) = to {
-        for &i in members {
+        if let Some(i) = usual {
+            ch.set(i, true);
+        }
+        for &i in members.iter().filter(|&&i| to || Some(i) != usual) {
             ch.set(i, to);
         }
     }
@@ -458,12 +480,16 @@ fn group_row(
         x += count.size().x + space::S4;
         tick_mark(ui, theme, spot.center(), on > 0, on == members.len());
         if let Some((key, lands)) = pics.filter(|_| turn < 1.0) {
-            // As many of its pictures as fit, from the right.
+            // As many of its pictures as fit, from the right: the ones that
+            // are on before the others.
             let (w, h) = (48.0, 27.0);
             let room = spot.min.x - 4.0 - x;
             let fit = ((room + 6.0) / (w + 6.0)).floor().clamp(0.0, 6.0) as usize;
             let shown = fit.min(members.len());
-            for (k, &i) in members[..shown].iter().enumerate() {
+            let (mut first, rest): (Vec<usize>, Vec<usize>) =
+                members.iter().partition(|&&i| ch.on[i]);
+            first.extend(rest);
+            for (k, &i) in first[..shown].iter().enumerate() {
                 let from_right = (shown - k) as f32;
                 let corner = pos2(
                     spot.min.x + 2.0 - from_right * (w + 6.0),
@@ -768,28 +794,32 @@ mod tests {
     const GROUPS: [Group; 2] = [("First", &["a", "b", "c", "d"]), ("Second", &["e", "f"])];
 
     /// A page with one list on it, and a mouse.
+    #[derive(Default)]
     struct Page {
         ctx: egui::Context,
         list: Vec<String>,
         open: [bool; 2],
+        /// In groups, or one section: of everything, or of "b" usually.
         grouped: bool,
+        only: bool,
         lands: LandThumbs,
         rects: Vec<Rect>,
     }
 
     impl Page {
         fn new(grouped: bool) -> Page {
+            Page::with(Page {
+                grouped,
+                open: [!grouped, false],
+                ..Default::default()
+            })
+        }
+
+        fn with(page: Page) -> Page {
             let ctx = egui::Context::default();
             ctx.set_fonts(style::fonts());
             style::apply(&ctx, Theme::Dark);
-            let mut page = Page {
-                ctx,
-                list: Vec::new(),
-                open: [false, false],
-                grouped,
-                lands: Default::default(),
-                rects: Vec::new(),
-            };
+            let mut page = Page { ctx, ..page };
             page.frame(vec![]);
             page
         }
@@ -807,7 +837,9 @@ mod tests {
                     let open = &mut self.open;
                     pic_groups(ui, Theme::Dark, list, &ITEMS, &GROUPS, open, "", lands);
                 } else {
-                    pic_tiles(ui, Theme::Dark, list, &ITEMS, Empty::All, "", lands);
+                    let empty = [Empty::All, Empty::Only("b")][usize::from(self.only)];
+                    let row = ("All of it", &mut self.open[0]);
+                    pic_section(ui, Theme::Dark, list, &ITEMS, empty, row, "", lands);
                 }
             })
             .drop_without_applying_deltas();
@@ -830,6 +862,11 @@ mod tests {
             }]);
         }
 
+        /// The middle of each tile of an open section.
+        fn tiles(&self) -> Vec<Pos2> {
+            self.rects[1..].iter().map(|r| r.center()).collect()
+        }
+
         /// Holds the button down over these spots, one after the other.
         fn drag(&mut self, way: &[Pos2]) {
             self.frame(vec![Event::PointerMoved(way[0])]);
@@ -845,7 +882,7 @@ mod tests {
     #[test]
     fn dragging_over_tiles_turns_them_off_and_back_on() {
         let mut page = Page::new(false);
-        let at: Vec<Pos2> = page.rects.iter().map(|r| r.center()).collect();
+        let at = page.tiles();
         assert_eq!(at.len(), ITEMS.len());
         // Across the first row in one quick move, then down.
         page.drag(&[at[0], at[3]]);
@@ -866,7 +903,7 @@ mod tests {
     #[test]
     fn a_click_is_one_tile_and_escape_ends_a_drag() {
         let mut page = Page::new(false);
-        let at: Vec<Pos2> = page.rects.iter().map(|r| r.center()).collect();
+        let at = page.tiles();
         page.drag(&[at[1]]);
         assert_eq!(page.list, ["a", "c", "d", "e", "f"]);
         page.drag(&[at[1]]);
@@ -907,6 +944,31 @@ mod tests {
         page.drag(&[pos2(60.0, ticks[0].y)]);
         assert_eq!(page.open, [true, false]);
         assert_eq!(page.rects.len(), 2 + 4);
+    }
+
+    #[test]
+    fn a_section_folds_and_its_tick_goes_from_the_usual_one_to_all_and_back() {
+        let mut page = Page::with(Page {
+            only: true,
+            ..Default::default()
+        });
+        // Folded: its tick alone.
+        assert_eq!(page.rects.len(), 1);
+        let tick = page.rects[0].center();
+        page.drag(&[tick]);
+        assert_eq!(page.list.len(), ITEMS.len());
+        page.drag(&[tick]);
+        assert!(page.list.is_empty());
+        // Its name unfolds it, and folds it again.
+        let name = pos2(60.0, tick.y);
+        page.drag(&[name]);
+        assert_eq!(page.tiles().len(), ITEMS.len());
+        let first = page.tiles()[0];
+        page.drag(&[first]);
+        assert_eq!(page.list, ["a", "b"]);
+        page.drag(&[name]);
+        assert_eq!(page.rects.len(), 1);
+        assert_eq!(page.list, ["a", "b"]);
     }
 
     #[test]

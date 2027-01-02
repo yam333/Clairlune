@@ -526,7 +526,7 @@ pub(crate) fn page(
                     &mut content.archetypes,
                     &LANDSCAPES,
                     &LANDSCAPE_GROUPS,
-                    &mut ps.open_groups.0,
+                    &mut ps.open_groups.lands,
                     "",
                     lands,
                 );
@@ -561,24 +561,24 @@ pub(crate) fn page(
                     );
                 });
                 ui.add_space(space::S4);
-                group(ui, "Colours");
-                pic_tiles(
+                pic_section(
                     ui,
                     theme,
                     &mut content.palettes,
                     &PALETTES,
                     Empty::Only("classic"),
+                    ("Colours", &mut ps.open_groups.colours),
                     "palette-",
                     lands,
                 );
-                ui.add_space(space::S4);
-                group(ui, "Letters");
-                pic_tiles(
+                ui.add_space(space::S2);
+                pic_section(
                     ui,
                     theme,
                     &mut content.letters,
                     &LETTERS,
                     Empty::Only("text"),
+                    ("Letters", &mut ps.open_groups.letters),
                     "letters-",
                     lands,
                 );

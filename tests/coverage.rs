@@ -109,12 +109,18 @@ fn every_landscape_hosts_activities_in_both_themes() {
 /// With default settings every landscape shows up, and none crowds out the rest.
 #[test]
 fn no_landscape_dominates() {
-    let n = 1000;
+    // Enough seeds that chance alone keeps no landscape away.
+    let n = 6000u64;
+    let parts: Vec<Vec<String>> = std::thread::scope(|s| {
+        let part = |k| move || (k..n).step_by(6).map(|i| recipe(i, 1920, 1080).archetype);
+        let all: Vec<_> = (0..6)
+            .map(|k| s.spawn(move || part(k)().collect()))
+            .collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
     let mut counts: BTreeMap<String, u32> = BTreeMap::new();
-    for seed in 0..n {
-        *counts
-            .entry(recipe(seed, 1920, 1080).archetype)
-            .or_default() += 1;
+    for id in parts.into_iter().flatten() {
+        *counts.entry(id).or_default() += 1;
     }
     let ids: Vec<&str> = implemented().collect();
     let expected = n as f64 / ids.len() as f64;

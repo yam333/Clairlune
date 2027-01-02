@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "ad8fe258e4706549",
-  "activity": "picnic",
-  "archetype": "hot_springs",
+  "content_ctx_hash": "b71aec136e689302",
+  "activity": "sandcastle",
+  "archetype": "ghost_town",
   "light_tod": "golden_hour",
   "dark_tod": null,
-  "platform": "rock_ledge",
+  "platform": "dune_crest",
   "props": [
-    "picnic_basket"
+    "sandcastle"
   ],
-  "weather": "none",
+  "weather": "clouds",
   "composition": {
     "horizon_pm": 697,
     "focus_x_pm": 659,

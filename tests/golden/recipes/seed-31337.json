@@ -5,16 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "ad8fe258e4706549",
-  "activity": "chess",
-  "archetype": "lake",
+  "content_ctx_hash": "b71aec136e689302",
+  "activity": "umbrella",
+  "archetype": "birches",
   "light_tod": "morning",
   "dark_tod": "deep_dusk",
   "platform": "grassy_bank",
-  "props": [
-    "chess_table"
-  ],
-  "weather": "clouds",
+  "props": [],
+  "weather": "rain",
   "composition": {
     "horizon_pm": 622,
     "focus_x_pm": 654,

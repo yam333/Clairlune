@@ -136,7 +136,8 @@ fn playback_ignores_the_generator() {
 /// frames as they were, and asking for one the scene lacks keeps them all.
 #[test]
 fn keeping_one_theme_plays_it_the_same() {
-    let r = &recipes()[0];
+    let all = recipes();
+    let r = all.iter().find(|r| !r.is_theme_locked()).unwrap();
     let full = ScenePackage::capture(r, W, H).unwrap();
     assert!(full.themes().len() > 1, "{:?}", full.themes());
     let theme = full.themes()[1];

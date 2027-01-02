@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "ad8fe258e4706549",
-  "activity": "play_flute",
-  "archetype": "sunflowers",
+  "content_ctx_hash": "b71aec136e689302",
+  "activity": "play_guitar",
+  "archetype": "lighthouse",
   "light_tod": "golden_hour",
   "dark_tod": "night",
-  "platform": "grassy_bank",
+  "platform": "rock_ledge",
   "props": [
-    "music_stand"
+    "campfire"
   ],
-  "weather": "clouds",
+  "weather": "stars",
   "composition": {
     "horizon_pm": 624,
     "focus_x_pm": 348,

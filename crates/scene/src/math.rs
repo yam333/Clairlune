@@ -36,6 +36,18 @@ pub fn sin(x: f64) -> f64 {
     libm::sin(x)
 }
 
+/// The angle of a point (-PI..PI) via libm (deterministic across platforms).
+#[inline]
+pub fn atan2(y: f64, x: f64) -> f64 {
+    libm::atan2(y, x)
+}
+
+/// The natural logarithm via libm (deterministic across platforms).
+#[inline]
+pub fn ln(x: f64) -> f64 {
+    libm::log(x)
+}
+
 /// Per-mille integer to a fraction.
 #[inline]
 pub fn pm(v: u32) -> f64 {

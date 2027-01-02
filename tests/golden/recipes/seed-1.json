@@ -5,16 +5,14 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "ad8fe258e4706549",
-  "activity": "sweep",
-  "archetype": "night_market",
-  "light_tod": "noon",
-  "dark_tod": "dusk",
-  "platform": "stone_quay",
-  "props": [
-    "bucket"
-  ],
-  "weather": "sky_lanterns",
+  "content_ctx_hash": "b71aec136e689302",
+  "activity": "sparklers",
+  "archetype": "waterfall",
+  "light_tod": null,
+  "dark_tod": "deep_dusk",
+  "platform": "rock_ledge",
+  "props": [],
+  "weather": "rainbow",
   "composition": {
     "horizon_pm": 587,
     "focus_x_pm": 355,

@@ -5,16 +5,16 @@
     "w": 16,
     "h": 9
   },
-  "content_ctx_hash": "ad8fe258e4706549",
-  "activity": "play_flute",
-  "archetype": "savanna",
+  "content_ctx_hash": "b71aec136e689302",
+  "activity": "juggle",
+  "archetype": "bamboo",
   "light_tod": "morning",
-  "dark_tod": "night",
-  "platform": "earth_bank",
+  "dark_tod": "dusk",
+  "platform": "mossy_bank",
   "props": [
-    "music_stand"
+    "basket"
   ],
-  "weather": "dust_devil",
+  "weather": "moths",
   "composition": {
     "horizon_pm": 672,
     "focus_x_pm": 694,
