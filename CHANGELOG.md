@@ -8,6 +8,8 @@ earlier versions always look the same as before. The downloads are on the
 
 ## [Unreleased]
 
+## [0.40.0] - 2027-01-02
+
 ### Added
 
 - New mountain landscapes: a cliff monastery, a rope bridge, a mine, a mountain
@@ -987,7 +989,8 @@ clairlune-cli
 - The same calm pace at every smoothness; Direct3D 11 live wallpapers on
   Windows that copy only what changed; windows give their memory back.
 
-[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/yam333/Clairlune/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/yam333/Clairlune/releases/tag/v0.40.0
 [0.39.0]: https://github.com/yam333/Clairlune/releases/tag/v0.39.0
 [0.38.0]: https://github.com/yam333/Clairlune/releases/tag/v0.38.0
 [0.37.5]: https://github.com/yam333/Clairlune/releases/tag/v0.37.5
